@@ -48,6 +48,7 @@ class AudioEngine: ObservableObject {
     private var inputUnit: AudioUnit?
     private var outputUnit: AudioUnit?
     private var parametricEQ: ParametricEQ?
+    private var vintageProcessor: VintageAudioProcessor?
     private var inputRenderBufferList: UnsafeMutableAudioBufferListPointer?
     private var inputRenderChannelData: [UnsafeMutablePointer<Float>] = []
     private var inputRenderFrameCapacity: UInt32 = 0
@@ -61,6 +62,7 @@ class AudioEngine: ObservableObject {
     private var currentBands: [EQBand] = EQBand.defaultTenBand
     private var currentBypassState = false
     private var currentEQFiltersEnabled = true
+    private var currentVintageConfiguration: VintageEffectConfiguration = .disabled
 
     @Published var isRunning = false
     @Published var selectedInputDeviceID: AudioDeviceID?
@@ -229,6 +231,11 @@ class AudioEngine: ObservableObject {
     func setEQFiltersEnabled(_ enabled: Bool) {
         currentEQFiltersEnabled = enabled
         parametricEQ?.setFiltersEnabled(enabled)
+    }
+
+    func setVintageConfiguration(_ configuration: VintageEffectConfiguration) {
+        currentVintageConfiguration = configuration
+        vintageProcessor?.setConfiguration(configuration)
     }
 
     func setInputDevice(_ deviceID: AudioDeviceID) {
@@ -547,6 +554,12 @@ class AudioEngine: ObservableObject {
             parametricEQ?.bypass = currentBypassState
             parametricEQ?.setFiltersEnabled(currentEQFiltersEnabled)
             parametricEQ?.setPreGain(preGain)
+
+            // Create preallocated real-time vintage audio processor
+            vintageProcessor = VintageAudioProcessor(
+                sampleRate: Float(workingSampleRate),
+                initialConfiguration: currentVintageConfiguration
+            )
 
             // Final output limiter/clip guard.
             outputLimiter = OutputLimiter(sampleRate: Float(workingSampleRate), ceilingDB: limiterCeilingDB)
@@ -909,6 +922,7 @@ class AudioEngine: ObservableObject {
             outputUnit = nil
         }
         parametricEQ = nil
+        vintageProcessor = nil
         outputLimiter = nil
         spectrumAnalyzer = nil
         ringBuffer = nil
@@ -1010,6 +1024,19 @@ class AudioEngine: ObservableObject {
 
         let bufferListPtr = UnsafeMutableAudioBufferListPointer(ioData)
         let processingEnabled = !currentBypassState
+
+        // Apply real-time vintage emulation processing when audio processing is enabled.
+        if processingEnabled, let vintage = vintageProcessor {
+            if bufferListPtr.count >= 2,
+               let leftData = bufferListPtr[0].mData?.assumingMemoryBound(to: Float.self),
+               let rightData = bufferListPtr[1].mData?.assumingMemoryBound(to: Float.self) {
+                vintage.process(left: leftData, right: rightData, frameCount: frameCount)
+            } else if bufferListPtr.count == 1,
+                      let monoData = bufferListPtr[0].mData?.assumingMemoryBound(to: Float.self) {
+                vintage.process(left: monoData, right: monoData, frameCount: frameCount)
+            }
+        }
+
         let applyOutputGain = processingEnabled && fabsf(outputGainLinear - 1.0) > 0.0001
 
         // Meter EQ stage and apply post-EQ output gain in one pass.

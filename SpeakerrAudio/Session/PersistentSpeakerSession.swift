@@ -34,6 +34,7 @@ final class PersistentRenderState: @unchecked Sendable {
     private let delays: [FractionalDelayLine]
     private let assignments: [OutputChannelAssignment]
     private let masterEQ: ParametricEQ
+    private let vintageProcessor: VintageAudioProcessor
     private let routeEQs: [ParametricEQ]
     private let routeVolumes: [RouteVolume]
     private let mode = Atomic<UInt32>(PersistentRenderMode.muted.rawValue)
@@ -65,6 +66,7 @@ final class PersistentRenderState: @unchecked Sendable {
         delays = try initialDelays.map { try FractionalDelayLine(sampleRate: sampleRate, initialDelayMilliseconds: $0) }
         assignments = OutputChannelMap.assignments(channelCounts: channelCounts, offsets: channelOffsets)
         masterEQ = ParametricEQ(sampleRate: sampleRate)
+        vintageProcessor = VintageAudioProcessor(sampleRate: Float(sampleRate))
         routeEQs = channelCounts.map { _ in ParametricEQ(sampleRate: sampleRate) }
         routeVolumes = channelCounts.map { _ in RouteVolume() }
         let capacity = Int(Self.maximumFrames)
@@ -101,6 +103,10 @@ final class PersistentRenderState: @unchecked Sendable {
 
     func setMasterEQBypass(_ bypass: Bool) {
         masterEQ.bypass = bypass
+    }
+
+    func setVintageConfiguration(_ configuration: VintageEffectConfiguration) {
+        vintageProcessor.setConfiguration(configuration)
     }
 
     func setRouteEQBands(route: Int, bands: [EQBand]) {
@@ -163,6 +169,14 @@ final class PersistentRenderState: @unchecked Sendable {
                 }
                 masterEQ.process(buffer: sourceLeft, frameCount: count, channel: 0)
                 masterEQ.process(buffer: sourceRight, frameCount: count, channel: 1)
+                vintageProcessor.process(left: sourceLeft, right: sourceRight, frameCount: count)
+                if routingMode == .mono {
+                    for frame in 0..<count {
+                        let mono = (sourceLeft[frame] + sourceRight[frame]) * 0.5
+                        sourceLeft[frame] = mono
+                        sourceRight[frame] = mono
+                    }
+                }
             }
         } else if currentMode == .calibration {
             renderCalibration(timestamp: timestamp, blockStart: blockStart, blockEnd: blockEnd, count: count)
@@ -313,6 +327,7 @@ public final class PersistentSpeakerSession: @unchecked Sendable {
 
     private var pendingMasterBands: [EQBand]?
     private var pendingMasterBypass: Bool = false
+    private var pendingVintageConfiguration: VintageEffectConfiguration = .disabled
     private var pendingRouteBands: [Int: [EQBand]] = [:]
     private var pendingRouteBypass: [Int: Bool] = [:]
     private var pendingRouteVolumes: [Int: Float] = [:]
@@ -353,6 +368,11 @@ public final class PersistentSpeakerSession: @unchecked Sendable {
         renderState?.setMasterEQBypass(bypass)
     }
 
+    public func setVintageConfiguration(_ configuration: VintageEffectConfiguration) {
+        pendingVintageConfiguration = configuration
+        renderState?.setVintageConfiguration(configuration)
+    }
+
     public func setRouteEQBands(route: Int, bands: [EQBand]) {
         pendingRouteBands[route] = bands
         renderState?.setRouteEQBands(route: route, bands: bands)
@@ -390,6 +410,7 @@ public final class PersistentSpeakerSession: @unchecked Sendable {
             calibrationLogger.notice("Calibration render creation OutputChannelMap assignments=\(self.outputs.indices.map { state.assignmentDescription(for: $0) }, privacy: .public) delayComponents.count=\(self.delayComponents.count, privacy: .public) renderState.delayLineCount=\(state.delayLineCount, privacy: .public)")
             if let master = pendingMasterBands { state.setMasterEQBands(master) }
             state.setMasterEQBypass(pendingMasterBypass)
+            state.setVintageConfiguration(pendingVintageConfiguration)
             for (route, bands) in pendingRouteBands { state.setRouteEQBands(route: route, bands: bands) }
             for (route, bypass) in pendingRouteBypass { state.setRouteEQBypass(route: route, bypass: bypass) }
             for (route, volume) in pendingRouteVolumes { state.setRouteVolume(route: route, volume: volume) }

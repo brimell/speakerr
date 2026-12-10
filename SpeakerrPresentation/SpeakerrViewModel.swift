@@ -446,6 +446,10 @@ public final class SpeakerrViewModel {
         Task { await controller.setMasterEQBypass(bypass) }
     }
 
+    public func updateVintageConfiguration(_ configuration: VintageEffectConfiguration) {
+        Task { await controller.setVintageConfiguration(configuration) }
+    }
+
     public func updateRouteEQ(route: Int, bands: [EQBand]) {
         Task { await controller.setRouteEQBands(route: route, bands: bands) }
     }

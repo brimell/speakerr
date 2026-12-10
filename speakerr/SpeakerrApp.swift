@@ -209,12 +209,17 @@ struct SpeakerrApp: App {
     private static func applyEQModelToAudioEngine(audioEngine: AudioEngine, eqModel: EQModel) {
         audioEngine.setBands(eqModel.parametricBands)
         audioEngine.setBypass(!eqModel.isEnabled)
+        audioEngine.setEQFiltersEnabled(eqModel.isEQFiltersEnabled)
+        audioEngine.setVintageConfiguration(eqModel.effectiveVintageConfigurationForEngine)
         audioEngine.setPreGain(eqModel.preGain)
         audioEngine.setOutputGain(eqModel.outputGain)
         audioEngine.setLimiterEnabled(eqModel.limiterEnabled)
         audioEngine.setLimiterCeilingDB(eqModel.limiterCeilingDB)
         audioEngine.setAutoStopClippingEnabled(eqModel.autoStopClippingEnabled)
         audioEngine.setVolume(eqModel.volume)
+        Task { @MainActor in
+            SpeakerrStore.model.updateVintageConfiguration(eqModel.effectiveVintageConfigurationForEngine)
+        }
     }
 
     private static func cycleToNextOutputDevice(audioEngine: AudioEngine) {

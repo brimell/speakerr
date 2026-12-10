@@ -66,8 +66,12 @@ public enum SpeakerrStore {
         guard outputs.count >= 2 else { return }
         let profiles = DeviceProfileManager.shared
         let master = profiles.profile(for: "master")
+        let appSettings = AppSettingsStore.shared.load()
+        let masterAudioEnabled = master?.isEQEnabled ?? appSettings?.isEnabled ?? true
+        let storedVintage = master?.vintageConfiguration ?? appSettings?.vintageConfiguration ?? .disabled
         model.updateMasterEQ(bands: master?.effectiveBands ?? EQBand.defaultTenBand)
         model.updateMasterEQBypass(master.map { !$0.isEQEnabled || !$0.isEQFiltersEnabled } ?? false)
+        model.updateVintageConfiguration(masterAudioEnabled ? storedVintage : .disabled)
         for (route, uid) in outputs.enumerated() {
             let profile = profiles.profile(for: uid)
             model.updateRouteEQ(route: route, bands: profile?.effectiveBands ?? EQBand.defaultTenBand)

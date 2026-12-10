@@ -35,9 +35,14 @@ public protocol SpeakerSessionControlling: Sendable {
     func setManualDelay(outputUID: String, milliseconds: Double) async throws
     func setMasterEQBands(_ bands: [EQBand]) async
     func setMasterEQBypass(_ bypass: Bool) async
+    func setVintageConfiguration(_ configuration: VintageEffectConfiguration) async
     func setRouteEQBands(route: Int, bands: [EQBand]) async
     func setRouteEQBypass(route: Int, bypass: Bool) async
     func setRouteVolume(route: Int, volume: Float) async
+}
+
+public extension SpeakerSessionControlling {
+    func setVintageConfiguration(_ configuration: VintageEffectConfiguration) async {}
 }
 
 public enum SessionControllerError: LocalizedError, Sendable, Equatable {
@@ -67,6 +72,7 @@ public actor CoreAudioSpeakerSessionController: SpeakerSessionControlling {
 
     private var masterEQBands: [EQBand]?
     private var masterEQBypass: Bool = false
+    private var vintageConfiguration: VintageEffectConfiguration = .disabled
     private var routeEQBands: [Int: [EQBand]] = [:]
     private var routeEQBypass: [Int: Bool] = [:]
     private var routeVolumes: [Int: Float] = [:]
@@ -97,6 +103,7 @@ public actor CoreAudioSpeakerSessionController: SpeakerSessionControlling {
         let created = try PersistentSpeakerSession(outputs: selectedOutputs, routingMode: routingMode)
         if let master = masterEQBands { created.setMasterEQBands(master) }
         created.setMasterEQBypass(masterEQBypass)
+        created.setVintageConfiguration(vintageConfiguration)
         for (route, bands) in routeEQBands { created.setRouteEQBands(route: route, bands: bands) }
         for (route, bypass) in routeEQBypass { created.setRouteEQBypass(route: route, bypass: bypass) }
         for (route, volume) in routeVolumes { created.setRouteVolume(route: route, volume: volume) }
@@ -182,6 +189,11 @@ public actor CoreAudioSpeakerSessionController: SpeakerSessionControlling {
     public func setMasterEQBypass(_ bypass: Bool) {
         masterEQBypass = bypass
         session?.setMasterEQBypass(bypass)
+    }
+
+    public func setVintageConfiguration(_ configuration: VintageEffectConfiguration) {
+        vintageConfiguration = configuration
+        session?.setVintageConfiguration(configuration)
     }
 
     public func setRouteEQBands(route: Int, bands: [EQBand]) {
