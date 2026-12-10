@@ -2390,32 +2390,10 @@ private struct EQResponseGraphView: View {
 }
 
 private struct SpectrumAnalyzerView: View {
-    let bars: [Float]
+    let meters: AudioMeterState
     let isRunning: Bool
     let sampleRate: Double
     @Binding var isNormalized: Bool
-
-    private let minFrequency: Float = 20.0
-    private let frequencyTicks: [Float] = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
-    private let labeledFrequencyTicks: [Float] = [31.5, 125, 500, 2000, 8000, 16000]
-    private let amplitudeTicks: [Float] = [0.2, 0.4, 0.6, 0.8]
-    private let chartTopInset: CGFloat = 4
-    private let chartBottomInset: CGFloat = 14
-
-    private var maxFrequency: Float {
-        max(200.0, min(Float(sampleRate * 0.5), 20_000.0))
-    }
-
-    private var displayBars: [Float] {
-        let clampedBars = bars.map { max(0.0, min(1.0, $0)) }
-        guard isNormalized else { return clampedBars }
-
-        guard let peak = clampedBars.max(), peak > 0.001 else {
-            return clampedBars
-        }
-
-        return clampedBars.map { $0 / peak }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -2437,6 +2415,41 @@ private struct SpectrumAnalyzerView: View {
                     .foregroundColor(isRunning ? .green : .secondary)
             }
 
+            SpectrumPlotView(meters: meters, isRunning: isRunning,
+                             sampleRate: sampleRate, isNormalized: isNormalized)
+        }
+    }
+}
+
+private struct SpectrumPlotView: View {
+    @ObservedObject var meters: AudioMeterState
+    let isRunning: Bool
+    let sampleRate: Double
+    let isNormalized: Bool
+
+    private let minFrequency: Float = 20.0
+    private let frequencyTicks: [Float] = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
+    private let labeledFrequencyTicks: [Float] = [31.5, 125, 500, 2000, 8000, 16000]
+    private let amplitudeTicks: [Float] = [0.2, 0.4, 0.6, 0.8]
+    private let chartTopInset: CGFloat = 4
+    private let chartBottomInset: CGFloat = 14
+
+    private var maxFrequency: Float {
+        max(200.0, min(Float(sampleRate * 0.5), 20_000.0))
+    }
+
+    private var displayBars: [Float] {
+        let clampedBars = meters.snapshot.spectrumBins.map { max(0.0, min(1.0, $0)) }
+        guard isNormalized else { return clampedBars }
+
+        guard let peak = clampedBars.max(), peak > 0.001 else {
+            return clampedBars
+        }
+
+        return clampedBars.map { $0 / peak }
+    }
+
+    var body: some View {
             Canvas { context, size in
                 let values = displayBars
                 let width = size.width
@@ -2495,7 +2508,6 @@ private struct SpectrumAnalyzerView: View {
             }
             .accessibilityLabel("Audio spectrum")
             .accessibilityValue(isRunning ? "Live" : "Idle")
-        }
     }
 
     private func xPositionForBar(at index: Int, totalBars: Int, in width: CGFloat) -> CGFloat {
@@ -2647,14 +2659,14 @@ private struct SafetyMeterRows: View {
 }
 
 private struct LiveSpectrumView: View {
-    @ObservedObject var meters: AudioMeterState
+    let meters: AudioMeterState
     let isRunning: Bool
     let sampleRate: Double
     @Binding var isNormalized: Bool
 
     var body: some View {
         SpectrumAnalyzerView(
-            bars: meters.snapshot.spectrumBins,
+            meters: meters,
             isRunning: isRunning,
             sampleRate: sampleRate,
             isNormalized: $isNormalized

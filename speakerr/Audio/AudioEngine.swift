@@ -951,6 +951,7 @@ class AudioEngine: ObservableObject {
 
     private func startUIPublishTimer() {
         stopUIPublishTimer()
+        uiWasVisible = true
 
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.main)
         timer.schedule(deadline: .now(), repeating: 1.0 / 30.0)
