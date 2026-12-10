@@ -40,7 +40,7 @@ Gramophone defaults include 1500 Hz horn center (amount 0.90), 19-cent wow at 1.
 
 Buffers and state are allocated before rendering. A single atomic ownership attempt copies configuration; if a control writer owns the snapshot, rendering uses its previous copy. Only control threads may wait. This replaces the original unprotected ring slots, which could be overwritten during a reader copy. Filter updates follow a 32-sample cadence. DSP state persists across blocks.
 
-Pitch modulation adds a parameter-dependent center delay: the sum of wow, flutter and irregular excursions plus three samples, smoothed over 35 ms. Gramophone defaults give approximately 2.7 ms center delay at 48 kHz, plus varying modulation and frequency-dependent oversampling/filter delay. This is a formula estimate, not a measured end-to-end latency. Delay storage supports 180 ms. Both speakers receive identical programme latency; acoustic calibration bypasses these effects.
+Pitch modulation adds a parameter-dependent center delay: the sum of wow, flutter and irregular excursions plus three samples, smoothed over 35 ms. Gramophone defaults give approximately 2.2 ms center delay at 48 kHz, plus varying modulation and frequency-dependent oversampling/filter delay. This is a formula estimate, not a measured end-to-end latency. Delay storage supports 180 ms. Both speakers receive identical programme latency; acoustic calibration bypasses these effects.
 
 ## Verification and limitations
 

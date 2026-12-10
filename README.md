@@ -457,7 +457,7 @@ The vintage panel provides bypass, intensity, condition (Mint/Played/Worn/Thrash
 
 Spotify, Apple Music, YouTube and other apps use the existing BlackHole route without service integration. Vintage coloration is separate from EQ/AutoEQ correction: EQ bypass retains vintage sound, while Audio bypass disables both. Conventional presets and Reset disable vintage processing. Vintage state is included in saved settings and device profiles; older JSON defaults to disabled.
 
-Two-speaker effects run once on shared programme audio; per-speaker correction and calibration retain their own paths. Pitch processing adds parameter-dependent delay (approximately 2.7 ms nominal for the gramophone, plus filter delay); calibration probes bypass it. These are creative historical models, not measured hardware reproductions. If wear is excessive, lower noise, condition or intensity; for dropouts, increase the existing buffer controls. Listening validation and hardware rechecks remain outstanding. See [technical details and verification limits](docs/VINTAGE_DSP.md).
+Two-speaker effects run once on shared programme audio; per-speaker correction and calibration retain their own paths. Pitch processing adds parameter-dependent delay (approximately 2.2 ms nominal for the gramophone, plus filter delay); calibration probes bypass it. These are creative historical models, not measured hardware reproductions. If wear is excessive, lower noise, condition or intensity; for dropouts, increase the existing buffer controls. Listening validation and hardware rechecks remain outstanding. See [technical details and verification limits](docs/VINTAGE_DSP.md).
 
 Development offline example (preset indexes follow the order above):
 
