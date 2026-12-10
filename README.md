@@ -448,3 +448,20 @@ MIT License - See [LICENSE](LICENSE) file for details.
 - [BlackHole](https://github.com/ExistentialAudio/BlackHole) by Existential Audio - Virtual audio driver
 - [Audio EQ Cookbook](https://www.w3.org/2011/audio/audio-eq-cookbook.html) by Robert Bristow-Johnson - Biquad filter coefficients
 - Built with SwiftUI and Core Audio
+
+## Native vintage audio
+
+Choose **Vintage** in the preset menu: 1900s Wax Cylinder, 1920s Acoustic Gramophone, 1930s Shellac Record, 1940s AM Radio, 1950s Jukebox, 1970s Vinyl or 1980s Cassette. The gramophone combines mono 300–3500 Hz bandwidth, resonant horn coloration, worn shellac texture, pitch instability and distortion for a pronounced transformation.
+
+The vintage panel provides bypass, intensity, condition (Mint/Played/Worn/Thrashed), noise, crackle, wow, distortion and width. Expand **Advanced Vintage Effects** for detailed settings, or reset to preset defaults. Save customized effects through the existing custom preset control. Wow is slow pitch wander; flutter is faster variation; surface noise is continuous texture; crackle consists of shaped transient events; saturation adds nonlinear harmonics.
+
+Spotify, Apple Music, YouTube and other apps use the existing BlackHole route without service integration. Vintage coloration is separate from EQ/AutoEQ correction: EQ bypass retains vintage sound, while Audio bypass disables both. Conventional presets and Reset disable vintage processing. Vintage state is included in saved settings and device profiles; older JSON defaults to disabled.
+
+Two-speaker effects run once on shared programme audio; per-speaker correction and calibration retain their own paths. Pitch processing adds parameter-dependent delay (approximately 2.7 ms nominal for the gramophone, plus filter delay); calibration probes bypass it. These are creative historical models, not measured hardware reproductions. If wear is excessive, lower noise, condition or intensity; for dropouts, increase the existing buffer controls. Listening validation and hardware rechecks remain outstanding. See [technical details and verification limits](docs/VINTAGE_DSP.md).
+
+Development offline example (preset indexes follow the order above):
+
+```bash
+speakerr-test vintage-render 1 input.wav gramophone.wav
+speakerr-test vintage-render 1 sweep gramophone-sweep.wav
+```
