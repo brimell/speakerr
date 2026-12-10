@@ -87,7 +87,7 @@ public final class BiquadFilter: @unchecked Sendable {
             b2Raw = A * ((A + 1.0) - (A - 1.0) * cosOmega - 2.0 * sqrtA * alpha)
             a0Raw = (A + 1.0) + (A - 1.0) * cosOmega + 2.0 * sqrtA * alpha
             a1Raw = -2.0 * ((A - 1.0) + (A + 1.0) * cosOmega)
-            a2Raw = (A + 1.0) - (A - 1.0) * cosOmega - 2.0 * sqrtA * alpha
+            a2Raw = (A + 1.0) + (A - 1.0) * cosOmega - 2.0 * sqrtA * alpha
 
         case .highShelf:
             if abs(limitedGain) < 0.01 {

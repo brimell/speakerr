@@ -14,6 +14,7 @@ final class SpeakerrAudioTests: XCTestCase {
                 for channel in 0..<2 {
                     var samples = (0..<257).map { sin(Float($0 + pass * 257) * 0.13) * Float(channel + 1) * 0.1 }
                     let expected = samples.map { reference.process(sample: $0, channel: channel) }
+                    XCTAssertTrue(expected.allSatisfy { $0.isFinite && abs($0) < 2 }, "Unstable \(type)")
                     samples.withUnsafeMutableBufferPointer {
                         block.process(buffer: $0.baseAddress!, frameCount: $0.count, channel: channel)
                     }
