@@ -163,6 +163,9 @@ struct ContentView: View {
         .onChange(of: eqModel.isEQFiltersEnabled) {
             syncEQToEngine()
         }
+        .onChange(of: eqModel.vintageConfiguration) {
+            syncEQToEngine()
+        }
         .onChange(of: eqModel.preGain) { _, newValue in
             audioEngine.setPreGain(newValue)
         }
@@ -1802,6 +1805,7 @@ struct ContentView: View {
         audioEngine.setBands(eqModel.parametricBands)
         audioEngine.setBypass(!eqModel.isEnabled)
         audioEngine.setEQFiltersEnabled(eqModel.isEQFiltersEnabled)
+        audioEngine.setVintageConfiguration(eqModel.effectiveVintageConfigurationForEngine)
         audioEngine.setPreGain(eqModel.preGain)
         audioEngine.setOutputGain(eqModel.outputGain)
         audioEngine.setLimiterEnabled(eqModel.limiterEnabled)
@@ -1815,6 +1819,7 @@ struct ContentView: View {
 
     private func syncEQToSpeakerrSession() {
         guard selectedOutputDeviceUIDs.count >= 2 else { return }
+        SpeakerrStore.model.updateVintageConfiguration(eqModel.effectiveVintageConfigurationForEngine)
         let isBypassed = !eqModel.isEnabled || !eqModel.isEQFiltersEnabled
         if selectedEQTargetUID == "master" {
             SpeakerrStore.model.updateMasterEQ(bands: eqModel.parametricBands)
