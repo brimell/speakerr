@@ -31,6 +31,8 @@ struct SpeakerrTest {
         do {
             let arguments = Array(CommandLine.arguments.dropFirst())
             switch arguments.first {
+            case "vintage-render":
+                try VintageOfflineRender.run(Array(arguments.dropFirst()))
             case "devices":
                 try printDevices()
             case "play":

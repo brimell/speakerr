@@ -867,7 +867,7 @@ struct VintageControlsView: View {
                     value: Double(cfg.saturationDriveDB),
                     range: 0...24,
                     readout: String(format: "+%.1f dB", cfg.saturationDriveDB),
-                    tooltip: "Input drive into 2x polyphase oversampled soft-clipping waveshaper (with automatic level compensation)."
+                    tooltip: "Input drive into 2x oversampled soft-clipping waveshaper with drive compensation."
                 ) { val in
                     eqModel.mutateVintageConfiguration(context: "vintage-sat-drive") { $0.saturationDriveDB = Float(val) }
                 }
@@ -943,7 +943,7 @@ struct VintageControlsView: View {
                         value: Double(cfg.compressionRatio),
                         range: 1.0...12.0,
                         readout: String(format: "%.1f : 1", cfg.compressionRatio),
-                        tooltip: "Soft-knee vintage compression ratio."
+                        tooltip: "Vintage compression ratio."
                     ) { val in
                         eqModel.mutateVintageConfiguration(context: "vintage-comp-ratio") { $0.compressionRatio = Float(val) }
                     }
