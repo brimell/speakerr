@@ -2,6 +2,29 @@ import XCTest
 @testable import SpeakerrAudio
 
 final class SpeakerrAudioTests: XCTestCase {
+    func testBlockBiquadMatchesSampleProcessingAcrossChannelsAndBlocks() {
+        for type in [EQFilterType.peak, .lowShelf, .highShelf, .lowPass, .highPass, .notch, .bandPass] {
+            let block = BiquadFilter()
+            let reference = BiquadFilter()
+            let band = EQBand(type: type, frequency: 1200, gain: 6, q: 0.8)
+            block.configure(with: band, sampleRate: 48000)
+            reference.configure(with: band, sampleRate: 48000)
+            for pass in 0..<4 {
+                if pass == 2 { block.reset(); reference.reset() }
+                for channel in 0..<2 {
+                    var samples = (0..<257).map { sin(Float($0 + pass * 257) * 0.13) * Float(channel + 1) * 0.1 }
+                    let expected = samples.map { reference.process(sample: $0, channel: channel) }
+                    samples.withUnsafeMutableBufferPointer {
+                        block.process(buffer: $0.baseAddress!, frameCount: $0.count, channel: channel)
+                    }
+                    for (actual, wanted) in zip(samples, expected) {
+                        XCTAssertEqual(actual, wanted, accuracy: 0.000001, "\(type), channel \(channel), block \(pass)")
+                    }
+                }
+            }
+        }
+    }
+
     func testEveryVintagePresetSupportsExtendedIntensity() throws {
         let input: [Float] = (0..<8192).map { 0.12 * sin(Float($0) * 0.13) }
         for preset in VintagePreset.allCases {

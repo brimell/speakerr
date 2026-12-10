@@ -163,6 +163,29 @@ public final class BiquadFilter: @unchecked Sendable {
         return output
     }
 
+    /// Keep coefficients and channel history in local scalars for the whole block.
+    /// The recurrence and operation order match the single-sample entry point.
+    func process(buffer: UnsafeMutablePointer<Float>, frameCount: Int, channel: Int) {
+        guard frameCount > 0 else { return }
+        let ch = min(max(channel, 0), 1)
+        let c0 = b0, c1 = b1, c2 = b2, d1 = a1, d2 = a2
+        var previousX = x1[ch], olderX = x2[ch]
+        var previousY = y1[ch], olderY = y2[ch]
+        for frame in 0..<frameCount {
+            let sample = buffer[frame]
+            let output = c0 * sample + c1 * previousX + c2 * olderX - d1 * previousY - d2 * olderY
+            olderX = previousX
+            previousX = sample
+            olderY = previousY
+            previousY = output
+            buffer[frame] = output
+        }
+        x1[ch] = previousX
+        x2[ch] = olderX
+        y1[ch] = previousY
+        y2[ch] = olderY
+    }
+
     /// Reset filter state
     public func reset() {
         x1 = [0, 0]
@@ -235,15 +258,14 @@ public final class ParametricEQ: @unchecked Sendable {
             return
         }
 
-        for frame in 0..<frameCount {
-            var sample = buffer[frame] * preGainLinear
-
-            // Apply each enabled filter in series.
-            for filter in enabledFilters {
-                sample = filter.process(sample: sample, channel: channel)
-            }
-
-            buffer[frame] = sample
+        guard frameCount > 0 else { return }
+        if preGainLinear != 1 {
+            for frame in 0..<frameCount { buffer[frame] *= preGainLinear }
+        }
+        // A cascade can process one complete block per filter, preserving sample order
+        // while avoiding array access checks and class dispatch per sample per band.
+        for filter in enabledFilters {
+            filter.process(buffer: buffer, frameCount: frameCount, channel: channel)
         }
     }
 
