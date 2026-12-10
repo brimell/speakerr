@@ -85,7 +85,7 @@ struct AutoEQView: View {
             TextField("Search headphones...", text: $searchText)
                 .textFieldStyle(.roundedBorder)
                 .focused($isSearchFocused)
-                .onChange(of: searchText) { newValue in
+                .onChange(of: searchText) { _, newValue in
                     // Clear any error when user starts typing
                     autoEQManager.errorMessage = nil
                     autoEQManager.search(query: newValue)

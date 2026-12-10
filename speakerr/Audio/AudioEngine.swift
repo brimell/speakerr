@@ -859,7 +859,7 @@ class AudioEngine: ObservableObject {
     private func prepareInputRenderBuffers(frameCapacity: UInt32) {
         releaseInputRenderBuffers()
 
-        var bufferList = AudioBufferList.allocate(maximumBuffers: 2)
+        let bufferList = AudioBufferList.allocate(maximumBuffers: 2)
         inputRenderFrameCapacity = frameCapacity
 
         for i in 0..<2 {

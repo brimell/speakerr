@@ -46,8 +46,14 @@ public final class CoreAudioDeviceMonitor: @unchecked Sendable {
         try refreshSelectedListeners()
         let center = NSWorkspace.shared.notificationCenter
         workspaceObservers = [
-            center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: nil) { [weak self] _ in self?.queue.async { self?.handler(.systemSleep) } },
-            center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { [weak self] _ in self?.queue.async { self?.handler(.systemWake) } }
+            center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: nil) { [weak self] _ in
+                guard let self else { return }
+                queue.async { [handler] in handler(.systemSleep) }
+            },
+            center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { [weak self] _ in
+                guard let self else { return }
+                queue.async { [handler] in handler(.systemWake) }
+            }
         ]
     }
 

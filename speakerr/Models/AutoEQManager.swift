@@ -166,7 +166,7 @@ class AutoEQManager: ObservableObject {
         var request = URLRequest(url: url)
         request.addValue("speakerr", forHTTPHeaderField: "User-Agent")
 
-        session.dataTask(with: request) { [weak self] data, response, error in
+        session.dataTask(with: request) { data, response, error in
             DispatchQueue.main.async {
                 if let error = error {
                     completion(.failure(error))

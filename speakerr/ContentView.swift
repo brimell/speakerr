@@ -130,58 +130,58 @@ struct ContentView: View {
                 didInitialStartup = true
             }
         }
-        .onChange(of: normalizeSpectrumAnalyzer) { _ in
+        .onChange(of: normalizeSpectrumAnalyzer) {
             persistSpectrumAnalyzerSettings()
         }
-        .onChange(of: preferredIOBufferFrames) { _ in
+        .onChange(of: preferredIOBufferFrames) {
             applyLatencySettingsToEngine()
             persistLatencySettings()
         }
-        .onChange(of: ringBufferCapacityMultiplier) { _ in
+        .onChange(of: ringBufferCapacityMultiplier) {
             if latencyTargetMultiplier > ringBufferCapacityMultiplier {
                 latencyTargetMultiplier = ringBufferCapacityMultiplier
             }
             applyLatencySettingsToEngine()
             persistLatencySettings()
         }
-        .onChange(of: latencyTargetMultiplier) { _ in
+        .onChange(of: latencyTargetMultiplier) {
             applyLatencySettingsToEngine()
             persistLatencySettings()
         }
-        .onChange(of: SpeakerrStore.playback?.inputUID) { _ in
+        .onChange(of: SpeakerrStore.playback?.inputUID) {
             synchronizeSelectedInput()
         }
-        .onChange(of: selectedOutputDeviceUIDs) { _ in
+        .onChange(of: selectedOutputDeviceUIDs) {
             applyOutputDevicesSelection()
         }
-        .onChange(of: eqModel.parametricBands) { _ in
+        .onChange(of: eqModel.parametricBands) {
             syncEQToEngine()
         }
-        .onChange(of: eqModel.isEnabled) { _ in
+        .onChange(of: eqModel.isEnabled) {
             syncEQToEngine()
         }
-        .onChange(of: eqModel.isEQFiltersEnabled) { _ in
+        .onChange(of: eqModel.isEQFiltersEnabled) {
             syncEQToEngine()
         }
-        .onChange(of: eqModel.preGain) { newValue in
+        .onChange(of: eqModel.preGain) { _, newValue in
             audioEngine.setPreGain(newValue)
         }
-        .onChange(of: eqModel.outputGain) { newValue in
+        .onChange(of: eqModel.outputGain) { _, newValue in
             audioEngine.setOutputGain(newValue)
         }
-        .onChange(of: eqModel.limiterEnabled) { newValue in
+        .onChange(of: eqModel.limiterEnabled) { _, newValue in
             audioEngine.setLimiterEnabled(newValue)
         }
-        .onChange(of: eqModel.limiterCeilingDB) { newValue in
+        .onChange(of: eqModel.limiterCeilingDB) { _, newValue in
             audioEngine.setLimiterCeilingDB(newValue)
         }
-        .onChange(of: eqModel.autoStopClippingEnabled) { newValue in
+        .onChange(of: eqModel.autoStopClippingEnabled) { _, newValue in
             audioEngine.setAutoStopClippingEnabled(newValue)
         }
-        .onChange(of: eqModel.volume) { newValue in
+        .onChange(of: eqModel.volume) { _, newValue in
             audioEngine.setVolume(newValue)
         }
-        .onChange(of: presetManager.customPresets) { newPresets in
+        .onChange(of: presetManager.customPresets) { _, newPresets in
             eqModel.resolvePresetSelection(using: newPresets)
         }
         .sheet(isPresented: $showingSavePreset) {
@@ -1263,7 +1263,7 @@ struct ContentView: View {
                 }
                 .labelsHidden()
                 .help("Select BlackHole 2ch to capture system audio")
-                .onChange(of: selectedInputID) { newDevice in
+                .onChange(of: selectedInputID) { _, newDevice in
                     let uid = deviceManager.inputDevices.first(where: { $0.id == newDevice })?.uid
                     SpeakerrStore.playback?.selectInput(uid)
                 }
