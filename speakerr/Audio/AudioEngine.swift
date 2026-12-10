@@ -4,6 +4,8 @@ import CoreAudio
 import AudioToolbox
 import Accelerate
 import os
+import AppKit
+import Synchronization
 
 struct RealtimeUIState: Equatable {
     var eqStagePeakSample: Float = 0.0
@@ -17,13 +19,26 @@ struct RealtimeUIState: Equatable {
     var spectrumBins: [Float] = Array(repeating: 0.0, count: SpectrumAnalyzer.defaultBarCount)
 }
 
+final class AudioSafetyMeterState: ObservableObject {
+    @Published private(set) var snapshot = RealtimeUIState()
+
+    func publish(_ next: RealtimeUIState) {
+        var safety = next
+        safety.spectrumBins = []
+        guard safety != snapshot else { return }
+        snapshot = safety
+    }
+}
+
 // Published as one snapshot so each changed timer tick emits at most once.
 final class AudioMeterState: ObservableObject {
+    let safety = AudioSafetyMeterState()
     @Published private(set) var snapshot = RealtimeUIState()
 
     func publish(_ next: RealtimeUIState) {
         guard next != snapshot else { return }
         snapshot = next
+        safety.publish(next)
     }
 
     func resetSpectrum() {
@@ -106,6 +121,9 @@ class AudioEngine: ObservableObject {
     private var lastSpectrumPublishTime: TimeInterval = 0
     private let realtimeUIStateLock = OSAllocatedUnfairLock(initialState: RealtimeUIState())
     private var uiPublishTimer: DispatchSourceTimer?
+    // Written on the main thread, read without blocking in the audio callback.
+    private let visualizationVisible = Atomic<Bool>(true)
+    private var uiWasVisible = true
 
     // Device info
     @Published var outputDeviceNeedsVolumeControl = false
@@ -949,10 +967,14 @@ class AudioEngine: ObservableObject {
     }
 
     private func publishRealtimeStateToUI() {
-        let snapshot = realtimeUIStateLock.withLock { state in
-            state
+        let visible = NSApp.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+        visualizationVisible.store(visible, ordering: .relaxed)
+        if visible != uiWasVisible {
+            uiWasVisible = visible
+            uiPublishTimer?.schedule(deadline: .now(), repeating: visible ? 1.0 / 30.0 : 0.25)
         }
-
+        guard visible else { return }
+        let snapshot = realtimeUIStateLock.withLock { state in state }
         meters.publish(snapshot)
     }
 
@@ -1217,7 +1239,7 @@ class AudioEngine: ObservableObject {
     }
 
     private func processSpectrum(bufferList: UnsafeMutableAudioBufferListPointer, frameCount: Int) {
-        guard let analyzer = spectrumAnalyzer else { return }
+        guard visualizationVisible.load(ordering: .relaxed), let analyzer = spectrumAnalyzer else { return }
 
         let left = bufferList.indices.contains(0)
             ? bufferList[0].mData?.assumingMemoryBound(to: Float.self)

@@ -1032,7 +1032,7 @@ struct ContentView: View {
                 .font(.caption2)
                 .foregroundColor(.secondary)
 
-            SafetyMeterRows(meters: audioEngine.meters)
+            SafetyMeterRows(meters: audioEngine.meters.safety)
 
             HStack {
                 Spacer()
@@ -1147,7 +1147,7 @@ struct ContentView: View {
                 }
             }
 
-            SafetyMeterRows(meters: audioEngine.meters)
+            SafetyMeterRows(meters: audioEngine.meters.safety)
 
             HStack {
                 Spacer()
@@ -2540,7 +2540,7 @@ private struct SpectrumAnalyzerView: View {
 
 // Keep high-frequency observations outside ContentView's layout and EQ controls.
 private struct SafetyMeterRows: View {
-    @ObservedObject var meters: AudioMeterState
+    @ObservedObject var meters: AudioSafetyMeterState
 
     var body: some View {
         VStack(spacing: 8) {
