@@ -44,43 +44,44 @@ public struct VintagePRNG: Sendable {
 
 // MARK: - Lock-Free Configuration Transfer
 
-/// Wait-free reader / serialized writer configuration slot ring for transferring `VintageEffectConfiguration`
-/// from UI/control threads to the real-time CoreAudio render callback with zero locks or allocations on the audio thread.
+/// Bounded, nonblocking render-thread snapshot handoff. Only control writers wait.
 final class VintageConfigTransferBox: @unchecked Sendable {
-    private static let slotCount = 8
-    private let slots: UnsafeMutablePointer<VintageEffectConfiguration>
-    private let publishedIndex: Atomic<Int>
-    private var writeCursor: Int = 0
+    private let occupied = Atomic<Bool>(false)
+    private var configuration: VintageEffectConfiguration
     private var writerLock = os_unfair_lock_s()
 
     init(initial: VintageEffectConfiguration = .disabled) {
-        slots = .allocate(capacity: Self.slotCount)
-        for index in 0..<Self.slotCount {
-            (slots + index).initialize(to: initial)
-        }
-        publishedIndex = Atomic(0)
+        configuration = initial
     }
 
-    deinit {
-        slots.deinitialize(count: Self.slotCount)
-        slots.deallocate()
-    }
-
-    func store(_ configuration: VintageEffectConfiguration) {
-        var sanitized = configuration
+    func store(_ value: VintageEffectConfiguration) {
+        var sanitized = value
         sanitized.sanitize()
         os_unfair_lock_lock(&writerLock)
-        let nextSlot = (writeCursor + 1) % Self.slotCount
-        slots[nextSlot] = sanitized
-        writeCursor = nextSlot
-        publishedIndex.store(nextSlot, ordering: .releasing)
+        while !occupied.compareExchange(expected: false, desired: true,
+                                        ordering: .acquiring).exchanged {
+            Thread.sleep(forTimeInterval: 0.00001)
+        }
+        configuration = sanitized
+        occupied.store(false, ordering: .releasing)
         os_unfair_lock_unlock(&writerLock)
     }
 
-    @inline(__always)
+    /// One atomic attempt; the render thread retains its previous snapshot on contention.
+    func tryLoad() -> VintageEffectConfiguration? {
+        guard occupied.compareExchange(expected: false, desired: true,
+                                       ordering: .acquiring).exchanged else { return nil }
+        let snapshot = configuration
+        occupied.store(false, ordering: .releasing)
+        return snapshot
+    }
+
+    /// Control-thread accessor; never called by the render callback.
     func load() -> VintageEffectConfiguration {
-        let index = publishedIndex.load(ordering: .acquiring)
-        return slots[index]
+        while true {
+            if let snapshot = tryLoad() { return snapshot }
+            Thread.sleep(forTimeInterval: 0.00001)
+        }
     }
 }
 
@@ -319,7 +320,7 @@ final class VintagePitchModulator: @unchecked Sendable {
             let noise = rng.nextGaussianApprox()
             // Scale excitation by sqrt(dt) so stationary variance is sample-rate independent
             let excitation = noise * sqrtf(2.0 * damping * fdt) * omega0
-            ouVelocity += (-(omega0 * omega0 * ouPosition) - (damping * ouVelocity) + excitation) * fdt
+            ouVelocity += (-(omega0 * omega0 * ouPosition) - (damping * ouVelocity)) * fdt + excitation
             ouPosition += ouVelocity * fdt
         } else {
             ouPosition *= 0.999
@@ -1435,6 +1436,7 @@ public final class VintageAudioProcessor: @unchecked Sendable {
     private var lastFilterConfig: VintageEffectConfiguration = .disabled
     private var controlSampleCounter: Int = 0
     private var wasDormant: Bool = true
+    private var renderConfiguration: VintageEffectConfiguration = .disabled
 
     public init(
         sampleRate: Float = 48_000.0,
@@ -1449,6 +1451,7 @@ public final class VintageAudioProcessor: @unchecked Sendable {
         var sanitized = initialConfiguration
         sanitized.sanitize()
         self.configBox = VintageConfigTransferBox(initial: sanitized)
+        self.renderConfiguration = sanitized
 
         let maxPreallocRate = max(192_000.0, Double(safeRate))
         self.pitchModulator = VintagePitchModulator(maxSampleRate: maxPreallocRate)
@@ -1524,7 +1527,8 @@ public final class VintageAudioProcessor: @unchecked Sendable {
     ) {
         guard frameCount > 0 else { return }
 
-        let cfg = configBox.load()
+        if let snapshot = configBox.tryLoad() { renderConfiguration = snapshot }
+        let cfg = renderConfiguration
         let targetActive = cfg.isEffectivelyActive
 
         // Fast zero-work exit when disabled/0%-intensity and crossfade envelope has settled

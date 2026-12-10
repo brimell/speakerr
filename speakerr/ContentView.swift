@@ -223,6 +223,13 @@ struct ContentView: View {
             Divider()
             eqSliders
             preGainControl
+
+            VintageControlsView(
+                isCompact: isCompactLayout,
+                isMultiSpeakerRouteTarget: selectedOutputDevices.count >= 2 && selectedEQTargetUID != "master",
+                onSwitchToMasterTarget: { selectedEQTargetUID = "master" },
+                onOpenAdvancedWindow: { openAdvancedWindow() }
+            )
             if audioEngine.outputDeviceNeedsVolumeControl {
                 if selectedOutputDevices.count < 2 {
                     volumeControl

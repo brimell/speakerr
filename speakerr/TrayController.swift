@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import SpeakerrAudio
 import SpeakerrPresentation
 
 @MainActor
@@ -96,6 +97,40 @@ final class TrayController: NSObject {
                                   action: #selector(toggleEQFilters))
         filtersItem.isEnabled = eqModel.isEnabled
 
+        let vintageItem = NSMenuItem(title: "Vintage Audio Emulation", action: nil, keyEquivalent: "")
+        let vintageSubmenu = NSMenu(title: "Vintage Audio Emulation")
+
+        if eqModel.vintageConfiguration.isConfigured {
+            let toggleVintageItem = NSMenuItem(
+                title: eqModel.vintageConfiguration.isEnabled ? "Bypass Vintage Emulation" : "Enable Vintage Emulation",
+                action: #selector(toggleVintageEnabled),
+                keyEquivalent: ""
+            )
+            toggleVintageItem.target = self
+            toggleVintageItem.isEnabled = eqModel.isEnabled
+            vintageSubmenu.addItem(toggleVintageItem)
+            vintageSubmenu.addItem(.separator())
+        }
+
+        for preset in VintagePreset.allCases {
+            let item = NSMenuItem(title: preset.rawValue, action: #selector(selectVintagePresetMenuItem(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = preset.rawValue
+            if eqModel.selectedVintagePreset == preset && eqModel.vintageConfiguration.isEnabled {
+                item.state = .on
+            }
+            vintageSubmenu.addItem(item)
+        }
+
+        vintageSubmenu.addItem(.separator())
+        let disableVintageItem = NSMenuItem(title: "Turn Off Vintage Emulation", action: #selector(turnOffVintageAction), keyEquivalent: "")
+        disableVintageItem.target = self
+        disableVintageItem.isEnabled = eqModel.vintageConfiguration.isConfigured
+        vintageSubmenu.addItem(disableVintageItem)
+
+        vintageItem.submenu = vintageSubmenu
+        menu.addItem(vintageItem)
+
         addItem(to: menu, title: "Reset EQ to Flat", action: #selector(resetEQ))
 
         menu.addItem(.separator())
@@ -151,16 +186,52 @@ final class TrayController: NSObject {
         return item
     }
 
+    private func syncModelToEngine() {
+        audioEngine.setBands(eqModel.parametricBands)
+        audioEngine.setBypass(!eqModel.isEnabled)
+        audioEngine.setEQFiltersEnabled(eqModel.isEQFiltersEnabled)
+        audioEngine.setVintageConfiguration(eqModel.effectiveVintageConfigurationForEngine)
+        audioEngine.setPreGain(eqModel.preGain)
+        audioEngine.setOutputGain(eqModel.outputGain)
+
+        let selectedUIDs = SpeakerrStore.playback?.selectedOutputUIDs ?? []
+        if selectedUIDs.count >= 2 {
+            SpeakerrStore.model.updateMasterEQ(bands: eqModel.parametricBands)
+            SpeakerrStore.model.updateMasterEQBypass(!eqModel.isEnabled || !eqModel.isEQFiltersEnabled)
+            SpeakerrStore.model.updateVintageConfiguration(eqModel.effectiveVintageConfigurationForEngine)
+        }
+    }
+
     @objc private func toggleEQ() {
         eqModel.setAudioEnabled(!eqModel.isEnabled)
+        syncModelToEngine()
     }
 
     @objc private func toggleEQFilters() {
         eqModel.setFiltersEnabled(!eqModel.isEQFiltersEnabled)
+        syncModelToEngine()
+    }
+
+    @objc private func toggleVintageEnabled() {
+        eqModel.setVintageEnabled(!eqModel.vintageConfiguration.isEnabled)
+        syncModelToEngine()
+    }
+
+    @objc private func selectVintagePresetMenuItem(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let preset = VintagePreset(rawValue: raw) else { return }
+        eqModel.applyVintagePreset(preset)
+        syncModelToEngine()
+    }
+
+    @objc private func turnOffVintageAction() {
+        eqModel.disableVintageProcessing()
+        syncModelToEngine()
     }
 
     @objc private func resetEQ() {
         eqModel.reset()
+        syncModelToEngine()
     }
 
     @objc private func toggleAudio() {
