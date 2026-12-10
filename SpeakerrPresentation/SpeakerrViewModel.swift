@@ -163,6 +163,18 @@ public final class SpeakerrViewModel {
         start()
     }
 
+    public func deselectDisconnectedSpeakers() {
+        let available = Set(availableOutputs.map(\.id))
+        let saved = playbackCoordinator?.selectedOutputUIDs ?? preferences.selectedSpeakerUIDs
+        let remaining = saved.filter { available.contains($0) }
+        if let playbackCoordinator {
+            playbackCoordinator.selectOutputs(remaining)
+        } else {
+            preferences.selectedSpeakerUIDs = remaining
+            if remaining.count < 2 { Task { await pauseSession() } }
+        }
+    }
+
     public func selectProgrammeInput(_ uid: String?) {
         if let playbackCoordinator {
             playbackCoordinator.selectInput(uid)

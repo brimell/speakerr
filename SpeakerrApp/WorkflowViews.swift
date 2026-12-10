@@ -33,6 +33,12 @@ struct SpeakerSelectionView: View {
                 .accessibilityLabel("\(device.name), \(selected.contains(device.id) ? "selected" : "not selected")")
             }
             .frame(minHeight: 260)
+            Button("Deselect All Disconnected Speakers") {
+                let available = Set(model.availableOutputs.map(\.id))
+                selected.removeAll { !available.contains($0) }
+                model.deselectDisconnectedSpeakers()
+            }
+            .disabled(!selected.contains { uid in !model.availableOutputs.contains { $0.id == uid } })
             if selected.count == 1 {
                 Text("Select one more output device to create a Speakerr group.")
                     .font(.caption)
@@ -51,7 +57,7 @@ struct SpeakerSelectionView: View {
             }
         }
         .padding(24)
-        .frame(width: 560, height: 440)
+        .frame(width: 560, height: 480)
         .onAppear { selected = model.playbackCoordinator?.selectedOutputUIDs ?? model.preferences.selectedSpeakerUIDs }
     }
 
