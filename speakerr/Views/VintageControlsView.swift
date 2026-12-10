@@ -186,7 +186,7 @@ struct VintageControlsView: View {
                         get: { Double(cfg.intensity) },
                         set: { eqModel.setVintageIntensity(Float($0)) }
                     ),
-                    in: 0...1
+                    in: 0...2
                 )
                 .controlSize(.small)
                 .disabled(!eqModel.isEnabled || !cfg.isEnabled)
@@ -373,7 +373,7 @@ struct VintageControlsView: View {
                 macroSliderRow(
                     title: "Intensity",
                     value: Double(cfg.intensity),
-                    range: 0...1,
+                    range: 0...2,
                     readout: "\(Int((cfg.intensity * 100).rounded()))%",
                     tooltip: "Overall vintage transformation depth. Smoothly scales bandwidth restriction, horn resonance, pitch modulation, saturation, and surface imperfections without comb filtering."
                 ) { newVal in
@@ -469,6 +469,10 @@ struct VintageControlsView: View {
 
     private var advancedVintageSections: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Text("Drag a slider or type an exact value. Percentage controls use 0–1 for 0–100%; intensity extends to 2 (200%).")
+                .font(.caption2)
+                .foregroundColor(.secondary)
+
             // 1. Bandwidth, Acoustic Horn & Room Coloration
             advancedSectionBox(title: "1. Bandwidth, Acoustic Horn & Cabinet Coloration", icon: "waveform.path") {
                 HStack(spacing: 10) {
@@ -501,7 +505,7 @@ struct VintageControlsView: View {
                     advancedSlider(
                         title: "High-Pass Cutoff",
                         value: Double(cfg.highPassHz),
-                        range: 20...900,
+                        range: 20...1500,
                         readout: String(format: "%.0f Hz", cfg.highPassHz),
                         tooltip: "Low-frequency cutoff simulating small acoustic horn mouth or phono roll-off."
                     ) { val in
@@ -530,7 +534,7 @@ struct VintageControlsView: View {
                     advancedSlider(
                         title: "Low-Pass Cutoff",
                         value: Double(cfg.lowPassHz),
-                        range: 1200...20000,
+                        range: Double(max(cfg.highPassHz + 300, 1200))...20000,
                         readout: cfg.lowPassHz >= 10000
                             ? String(format: "%.1f kHz", cfg.lowPassHz / 1000.0)
                             : String(format: "%.0f Hz", cfg.lowPassHz),
@@ -558,9 +562,49 @@ struct VintageControlsView: View {
                 }
 
                 advancedSlider(
+                    title: "Bass Frequency",
+                    value: Double(cfg.lowShelfHz),
+                    range: 30...500,
+                    readout: String(format: "%.1f Hz", cfg.lowShelfHz),
+                    tooltip: "Corner frequency of the bass shelf."
+                ) { value in
+                    eqModel.mutateVintageConfiguration(context: "vintage-lowShelfHz") { $0.lowShelfHz = Float(value) }
+                }
+
+                advancedSlider(
+                    title: "Bass Gain",
+                    value: Double(cfg.lowShelfDB),
+                    range: -15...15,
+                    readout: String(format: "%.1f dB", cfg.lowShelfDB),
+                    tooltip: "Boost or cut low frequencies independently of the bandwidth filters."
+                ) { value in
+                    eqModel.mutateVintageConfiguration(context: "vintage-lowShelfDB") { $0.lowShelfDB = Float(value) }
+                }
+
+                advancedSlider(
+                    title: "Treble Frequency",
+                    value: Double(cfg.highShelfHz),
+                    range: 1200...16000,
+                    readout: String(format: "%.1f Hz", cfg.highShelfHz),
+                    tooltip: "Corner frequency of the treble shelf."
+                ) { value in
+                    eqModel.mutateVintageConfiguration(context: "vintage-highShelfHz") { $0.highShelfHz = Float(value) }
+                }
+
+                advancedSlider(
+                    title: "Treble Gain",
+                    value: Double(cfg.highShelfDB),
+                    range: -18...12,
+                    readout: String(format: "%.1f dB", cfg.highShelfDB),
+                    tooltip: "Boost or cut high frequencies independently of the bandwidth filters."
+                ) { value in
+                    eqModel.mutateVintageConfiguration(context: "vintage-highShelfDB") { $0.highShelfDB = Float(value) }
+                }
+
+                advancedSlider(
                     title: "Horn Resonance",
                     value: Double(cfg.hornResonanceAmount),
-                    range: 0...1,
+                    range: 0...1.5,
                     readout: "\(Int((cfg.hornResonanceAmount * 100).rounded()))%",
                     tooltip: "Strength of the multi-modal acoustic horn / mica soundbox resonant peaks and anti-resonances."
                 ) { val in
@@ -570,7 +614,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Horn Fundamental",
                     value: Double(cfg.hornFundamentalHz),
-                    range: 450...2800,
+                    range: 650...3000,
                     readout: String(format: "%.0f Hz", cfg.hornFundamentalHz),
                     tooltip: "Primary acoustic horn / soundbox resonance center frequency (~1,500 Hz for 1920s acoustic gramophone)."
                 ) { val in
@@ -580,7 +624,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Horn Reflections",
                     value: Double(cfg.hornReflectionMix),
-                    range: 0...0.65,
+                    range: 0...0.5,
                     readout: "\(Int((cfg.hornReflectionMix * 100).rounded()))%",
                     tooltip: "Short internal flare/throat acoustic waveguide reflections that add metallic/wooden horn character."
                 ) { val in
@@ -601,7 +645,7 @@ struct VintageControlsView: View {
                     advancedSlider(
                         title: "Room Span",
                         value: Double(cfg.roomDecayMs),
-                        range: 10...60,
+                        range: 10...80,
                         readout: String(format: "%.0f ms", cfg.roomDecayMs),
                         tooltip: "Early-reflection delay span for wooden cabinet or small listening parlour."
                     ) { val in
@@ -615,7 +659,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Wow Rate",
                     value: Double(cfg.wowRateHz),
-                    range: 0.15...4.0,
+                    range: 0.1...5.0,
                     readout: String(format: "%.2f Hz", cfg.wowRateHz),
                     tooltip: "Slow rotational pitch modulation frequency (~1.30 Hz for 78 RPM, ~0.75 Hz for 45 RPM, ~0.56 Hz for 33⅓ RPM)."
                 ) { val in
@@ -625,7 +669,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Wow Depth",
                     value: Double(cfg.wowDepthCents),
-                    range: 0...60,
+                    range: 0...100,
                     readout: String(format: "±%.1f cents", cfg.wowDepthCents),
                     tooltip: "Peak wow pitch excursion in musical cents (100 cents = 1 semitone). Computed accurately via delay-derivative calculus."
                 ) { val in
@@ -635,7 +679,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Flutter Rate",
                     value: Double(cfg.flutterRateHz),
-                    range: 4.0...25.0,
+                    range: 2.0...35.0,
                     readout: String(format: "%.1f Hz", cfg.flutterRateHz),
                     tooltip: "Faster mechanical gear-cogging / capstan flutter modulation rate."
                 ) { val in
@@ -645,7 +689,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Flutter Depth",
                     value: Double(cfg.flutterDepthCents),
-                    range: 0...25,
+                    range: 0...50,
                     readout: String(format: "±%.1f cents", cfg.flutterDepthCents),
                     tooltip: "Peak flutter pitch excursion in musical cents."
                 ) { val in
@@ -690,6 +734,16 @@ struct VintageControlsView: View {
                             .foregroundColor(.secondary)
                     }
 
+                advancedSlider(
+                    title: "Exact Speed",
+                    value: Double(cfg.rpm),
+                    range: 0...200,
+                    readout: String(format: "%.1f RPM", cfg.rpm),
+                    tooltip: "Scratch repetition speed. Zero stops rotational scratches; wow rate remains independently adjustable."
+                ) { value in
+                    eqModel.mutateVintageConfiguration(context: "vintage-rpm") { $0.rpm = Float(value) }
+                }
+
                     HStack(spacing: 12) {
                         Text("Periodic Scratches")
                             .font(.caption)
@@ -723,7 +777,7 @@ struct VintageControlsView: View {
                         advancedSlider(
                             title: "Scratch Level",
                             value: Double(cfg.scratchLevelDB),
-                            range: -60 ... -6,
+                            range: -60 ... 0,
                             readout: dBOrOffText(cfg.scratchLevelDB),
                             tooltip: "Amplitude of recurring once-per-revolution stylus scratch transients."
                         ) { val in
@@ -738,7 +792,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Surface Texture",
                     value: Double(cfg.surfaceNoiseLevelDB),
-                    range: -60 ... -10,
+                    range: -60 ... -6,
                     readout: dBOrOffText(cfg.surfaceNoiseLevelDB),
                     tooltip: "Filtered pink + granular surface hiss and rotational swish."
                 ) { val in
@@ -748,7 +802,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Crackle Density",
                     value: Double(cfg.crackleDensityPerSecond),
-                    range: 0...140,
+                    range: 0...200,
                     readout: String(format: "%.1f /s", cfg.crackleDensityPerSecond),
                     tooltip: "Mean Poisson event rate of fine surface crackle bursts (consistent across all sample rates and buffer sizes)."
                 ) { val in
@@ -758,7 +812,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Crackle Level",
                     value: Double(cfg.crackleLevelDB),
-                    range: -60 ... -8,
+                    range: -60 ... 0,
                     readout: dBOrOffText(cfg.crackleLevelDB),
                     tooltip: "Amplitude of fine resonant crackle transients."
                 ) { val in
@@ -768,7 +822,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Dust & Pop Rate",
                     value: Double(cfg.dustClickDensityPerSecond),
-                    range: 0...20,
+                    range: 0...40,
                     readout: String(format: "%.1f /s", cfg.dustClickDensityPerSecond),
                     tooltip: "Mean Poisson event rate of larger dust clicks and low-mid groove pops."
                 ) { val in
@@ -778,7 +832,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Dust & Pop Level",
                     value: Double(cfg.dustClickLevelDB),
-                    range: -60 ... -6,
+                    range: -60 ... 0,
                     readout: dBOrOffText(cfg.dustClickLevelDB),
                     tooltip: "Amplitude of dust clicks and deeper pops."
                 ) { val in
@@ -788,7 +842,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Mechanical Rumble",
                     value: Double(cfg.rumbleLevelDB),
-                    range: -60 ... -18,
+                    range: -60 ... -10,
                     readout: dBOrOffText(cfg.rumbleLevelDB),
                     tooltip: "Bearing, platter, and motor vibration noise (high-passed at 28 Hz to protect speaker excursion and limiter headroom)."
                 ) { val in
@@ -841,7 +895,7 @@ struct VintageControlsView: View {
                     advancedSlider(
                         title: "Hum Level",
                         value: Double(cfg.humLevelDB),
-                        range: -60 ... -20,
+                        range: -60 ... -12,
                         readout: dBOrOffText(cfg.humLevelDB),
                         tooltip: "Fundamental electrical hum level."
                     ) { val in
@@ -885,7 +939,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Asymmetry (Even)",
                     value: Double(cfg.saturationAsymmetry),
-                    range: 0...0.8,
+                    range: 0...0.6,
                     readout: "\(Int((cfg.saturationAsymmetry * 100).rounded()))%",
                     tooltip: "Asymmetric diaphragm/triode transfer bias introducing warm 2nd-order even harmonics (followed by 18 Hz DC blocker)."
                 ) { val in
@@ -905,7 +959,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Channel Balance",
                     value: Double(cfg.channelImbalanceDB),
-                    range: -6...6,
+                    range: -3...3,
                     readout: String(format: "%+.1f dB", cfg.channelImbalanceDB),
                     tooltip: "Subtle cartridge/tape-head left-right gain asymmetry when stereo width is above 0%."
                 ) { val in
@@ -931,7 +985,7 @@ struct VintageControlsView: View {
                     advancedSlider(
                         title: "Comp Threshold",
                         value: Double(cfg.compressionThresholdDB),
-                        range: -36...0,
+                        range: -40...0,
                         readout: String(format: "%.1f dB", cfg.compressionThresholdDB),
                         tooltip: "Level above which vintage dynamic compression begins."
                     ) { val in
@@ -951,7 +1005,7 @@ struct VintageControlsView: View {
                     advancedSlider(
                         title: "Comp Attack",
                         value: Double(cfg.compressionAttackMs),
-                        range: 0.5...60.0,
+                        range: 0.5...100.0,
                         readout: String(format: "%.1f ms", cfg.compressionAttackMs),
                         tooltip: "Compressor attack time constant in milliseconds."
                     ) { val in
@@ -961,7 +1015,7 @@ struct VintageControlsView: View {
                     advancedSlider(
                         title: "Comp Release",
                         value: Double(cfg.compressionReleaseMs),
-                        range: 20.0...500.0,
+                        range: 15.0...600.0,
                         readout: String(format: "%.0f ms", cfg.compressionReleaseMs),
                         tooltip: "Compressor release time constant in milliseconds."
                     ) { val in
@@ -971,7 +1025,7 @@ struct VintageControlsView: View {
                     advancedSlider(
                         title: "Comp Makeup",
                         value: Double(cfg.compressionMakeupDB),
-                        range: 0...12,
+                        range: 0...18,
                         readout: String(format: "+%.1f dB", cfg.compressionMakeupDB),
                         tooltip: "Compressor makeup gain in dB."
                     ) { val in
@@ -984,7 +1038,7 @@ struct VintageControlsView: View {
                 advancedSlider(
                     title: "Output Trim",
                     value: Double(cfg.outputCompensationDB),
-                    range: -12...12,
+                    range: -18...18,
                     readout: String(format: "%+.1f dB", cfg.outputCompensationDB),
                     tooltip: "Compensates perceived loudness loss from narrow acoustic bandwidth restriction so A/B comparisons stay level-matched."
                 ) { val in
@@ -1013,7 +1067,40 @@ struct VintageControlsView: View {
                     .pickerStyle(.segmented)
                     .controlSize(.small)
                     .labelsHidden()
-                    .help("‘When Audio Is Playing’ retains natural surface noise between musical phrases (~1.8s hold) and fades smoothly to silence when playback stops.")
+                    .help("‘When Audio Is Playing’ retains surface noise between musical phrases and fades to silence using the threshold, hold, and fade settings below.")
+                }
+
+                if cfg.noiseBehaviour == .whenAudioPresent {
+                    advancedSlider(
+                        title: "Silence Threshold",
+                        value: Double(cfg.silenceThresholdDB),
+                        range: -78 ... -30,
+                        readout: String(format: "%.1f dB", cfg.silenceThresholdDB),
+                        tooltip: "Input level below which playback is considered silent."
+                    ) { value in
+                        eqModel.mutateVintageConfiguration(context: "vintage-silenceThresholdDB") { $0.silenceThresholdDB = Float(value) }
+                    }
+
+                    advancedSlider(
+                        title: "Silence Hold",
+                        value: Double(cfg.silenceHoldMs),
+                        range: 100...8000,
+                        readout: String(format: "%.1f ms", cfg.silenceHoldMs),
+                        tooltip: "How long surface noise continues after the input falls below the threshold."
+                    ) { value in
+                        eqModel.mutateVintageConfiguration(context: "vintage-silenceHoldMs") { $0.silenceHoldMs = Float(value) }
+                    }
+
+                    advancedSlider(
+                        title: "Noise Fade",
+                        value: Double(cfg.silenceReleaseMs),
+                        range: 100...6000,
+                        readout: String(format: "%.1f ms", cfg.silenceReleaseMs),
+                        tooltip: "How gradually noise fades after the silence hold expires."
+                    ) { value in
+                        eqModel.mutateVintageConfiguration(context: "vintage-silenceReleaseMs") { $0.silenceReleaseMs = Float(value) }
+                    }
+
                 }
             }
         }
@@ -1066,7 +1153,26 @@ struct VintageControlsView: View {
                 in: range
             )
             .controlSize(.small)
+            .accessibilityLabel(title)
             .help(tooltip)
+
+            TextField(
+                title,
+                value: Binding(
+                    get: { value },
+                    set: { newValue in
+                        guard newValue.isFinite else { return }
+                        onChange(min(max(newValue, range.lowerBound), range.upperBound))
+                    }
+                ),
+                format: .number.precision(.fractionLength(0...2))
+            )
+            .textFieldStyle(.roundedBorder)
+            .font(.caption.monospacedDigit())
+            .multilineTextAlignment(.trailing)
+            .frame(width: 66)
+            .accessibilityLabel("\(title), exact value")
+            .help("\(tooltip) Range: \(range.lowerBound) to \(range.upperBound).")
 
             Text(readout)
                 .font(.caption.monospacedDigit())
@@ -1097,7 +1203,26 @@ struct VintageControlsView: View {
                 in: range
             )
             .controlSize(.small)
+            .accessibilityLabel(title)
             .help(tooltip)
+
+            TextField(
+                title,
+                value: Binding(
+                    get: { value },
+                    set: { newValue in
+                        guard newValue.isFinite else { return }
+                        onChange(min(max(newValue, range.lowerBound), range.upperBound))
+                    }
+                ),
+                format: .number.precision(.fractionLength(0...2))
+            )
+            .textFieldStyle(.roundedBorder)
+            .font(.caption.monospacedDigit())
+            .multilineTextAlignment(.trailing)
+            .frame(width: 66)
+            .accessibilityLabel("\(title), exact value")
+            .help("\(tooltip) Range: \(range.lowerBound) to \(range.upperBound).")
 
             Text(readout)
                 .font(.caption.monospacedDigit())
