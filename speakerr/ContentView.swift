@@ -2437,122 +2437,71 @@ private struct SpectrumAnalyzerView: View {
                     .foregroundColor(isRunning ? .green : .secondary)
             }
 
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                let height = proxy.size.height
+            Canvas { context, size in
+                let values = displayBars
+                let width = size.width
+                let height = size.height
+                context.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 8),
+                             with: .color(.gray.opacity(0.08)))
 
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.gray.opacity(0.08))
+                for tick in amplitudeTicks {
+                    let y = yPosition(for: tick, in: height)
+                    var line = Path()
+                    line.move(to: CGPoint(x: 0, y: y))
+                    line.addLine(to: CGPoint(x: width, y: y))
+                    context.stroke(line, with: .color(.secondary.opacity(0.1)), lineWidth: 0.8)
+                }
+                for tick in frequencyTicks where tick <= maxFrequency {
+                    let x = xPosition(for: tick, in: width)
+                    var line = Path()
+                    line.move(to: CGPoint(x: x, y: 0))
+                    line.addLine(to: CGPoint(x: x, y: height))
+                    context.stroke(line, with: .color(.secondary.opacity(0.12)), lineWidth: 0.8)
+                }
 
-                    ForEach(Array(amplitudeTicks.enumerated()), id: \.offset) { _, tick in
-                        Path { path in
-                            let y = yPosition(for: tick, in: height)
-                            path.move(to: CGPoint(x: 0, y: y))
-                            path.addLine(to: CGPoint(x: width, y: y))
-                        }
-                        .stroke(Color.secondary.opacity(0.1), lineWidth: 0.8)
+                if values.count > 1 {
+                    // Build the polyline once; normalization and clamping are O(n) per frame.
+                    var line = Path()
+                    for (index, value) in values.enumerated() {
+                        let point = CGPoint(x: xPositionForBar(at: index, totalBars: values.count, in: width),
+                                            y: yPosition(for: value, in: height))
+                        if index == 0 { line.move(to: point) } else { line.addLine(to: point) }
                     }
+                    var fill = line
+                    let baseline = yPosition(for: 0, in: height)
+                    fill.addLine(to: CGPoint(x: width, y: baseline))
+                    fill.addLine(to: CGPoint(x: 0, y: baseline))
+                    fill.closeSubpath()
+                    context.fill(fill, with: .linearGradient(
+                        Gradient(colors: [.cyan.opacity(0.26), .orange.opacity(0.18), .clear]),
+                        startPoint: .zero, endPoint: CGPoint(x: 0, y: height)))
+                    context.stroke(line, with: .color(.cyan.opacity(0.24)), lineWidth: 3.8)
+                    context.stroke(line, with: .linearGradient(
+                        Gradient(colors: [.cyan, .orange]), startPoint: .zero,
+                        endPoint: CGPoint(x: width, y: 0)),
+                        style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                }
 
-                    ForEach(Array(frequencyTicks.filter { $0 <= maxFrequency }.enumerated()), id: \.offset) { _, tick in
-                        Path { path in
-                            let x = xPosition(for: tick, in: width)
-                            path.move(to: CGPoint(x: x, y: 0))
-                            path.addLine(to: CGPoint(x: x, y: height))
-                        }
-                        .stroke(Color.secondary.opacity(0.12), lineWidth: 0.8)
-                    }
-
-                    if displayBars.count > 1 {
-                        spectrumFillPath(in: CGSize(width: width, height: height))
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.cyan.opacity(0.26),
-                                        Color.orange.opacity(0.18),
-                                        Color.clear
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-
-                        spectrumPath(in: CGSize(width: width, height: height))
-                            .stroke(Color.cyan.opacity(0.24), lineWidth: 3.8)
-
-                        spectrumPath(in: CGSize(width: width, height: height))
-                            .stroke(
-                                LinearGradient(
-                                    colors: [Color.cyan, Color.orange],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                ),
-                                style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
-                            )
-                    }
-
-                    if !isRunning {
-                        Text("Start audio to view spectrum")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
-
-                    ForEach(Array(labeledFrequencyTicks.filter { $0 <= maxFrequency }.enumerated()), id: \.offset) { _, tick in
-                        Text(formatFrequency(tick))
-                            .font(.system(size: 9, weight: .medium, design: .monospaced))
-                            .foregroundColor(.secondary)
-                            .position(
-                                x: xPosition(for: tick, in: width),
-                                y: height - 5
-                            )
-                    }
+                if !isRunning {
+                    context.draw(Text("Start audio to view spectrum").font(.caption2).foregroundColor(.secondary),
+                                 at: CGPoint(x: width / 2, y: height / 2))
+                }
+                for tick in labeledFrequencyTicks where tick <= maxFrequency {
+                    context.draw(Text(formatFrequency(tick))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundColor(.secondary),
+                        at: CGPoint(x: xPosition(for: tick, in: width), y: height - 5))
                 }
             }
+            .accessibilityLabel("Audio spectrum")
+            .accessibilityValue(isRunning ? "Live" : "Idle")
         }
-    }
-
-    private func spectrumPath(in size: CGSize) -> Path {
-        var path = Path()
-        guard displayBars.count > 1 else { return path }
-
-        let firstX = xPositionForBar(at: 0, totalBars: displayBars.count, in: size.width)
-        let firstY = yPosition(for: displayBars[0], in: size.height)
-        path.move(to: CGPoint(x: firstX, y: firstY))
-
-        for index in 1..<displayBars.count {
-            let x = xPositionForBar(at: index, totalBars: displayBars.count, in: size.width)
-            let y = yPosition(for: displayBars[index], in: size.height)
-            path.addLine(to: CGPoint(x: x, y: y))
-        }
-
-        return path
-    }
-
-    private func spectrumFillPath(in size: CGSize) -> Path {
-        var path = Path()
-        guard displayBars.count > 1 else { return path }
-
-        let baseline = yPosition(for: 0.0, in: size.height)
-        let startX = xPositionForBar(at: 0, totalBars: displayBars.count, in: size.width)
-        path.move(to: CGPoint(x: startX, y: baseline))
-
-        for index in 0..<displayBars.count {
-            let x = xPositionForBar(at: index, totalBars: displayBars.count, in: size.width)
-            let y = yPosition(for: displayBars[index], in: size.height)
-            path.addLine(to: CGPoint(x: x, y: y))
-        }
-
-        let endX = xPositionForBar(at: displayBars.count - 1, totalBars: displayBars.count, in: size.width)
-        path.addLine(to: CGPoint(x: endX, y: baseline))
-        path.closeSubpath()
-        return path
     }
 
     private func xPositionForBar(at index: Int, totalBars: Int, in width: CGFloat) -> CGFloat {
         guard totalBars > 1 else { return 0 }
-        let normalized = Float(index) / Float(totalBars - 1)
-        let frequency = minFrequency * powf(maxFrequency / minFrequency, normalized)
-        return xPosition(for: frequency, in: width)
+        // Log-spaced bins on a logarithmic axis have uniformly spaced x positions.
+        return CGFloat(index) / CGFloat(totalBars - 1) * width
     }
 
     private func yPosition(for normalizedValue: Float, in height: CGFloat) -> CGFloat {
