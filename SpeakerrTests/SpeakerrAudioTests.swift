@@ -26,6 +26,35 @@ final class SpeakerrAudioTests: XCTestCase {
         }
     }
 
+    func testBlockEQCascadePreservesPreGainAndChannelHistory() {
+        let bands = [EQBand(type: .peak, frequency: 400, gain: 4),
+                     EQBand(type: .highShelf, frequency: 4000, gain: -3),
+                     EQBand(type: .lowPass, frequency: 16000)]
+        let eq = ParametricEQ(sampleRate: 48000, bands: bands)
+        eq.setPreGain(-6)
+        let reference = bands.map { band in
+            let filter = BiquadFilter()
+            filter.configure(with: band, sampleRate: 48000)
+            return filter
+        }
+        for pass in 0..<3 {
+            for channel in 0..<2 {
+                var samples = (0..<256).map { sin(Float($0 + pass * 256) * 0.17) * Float(channel + 1) * 0.1 }
+                let expected = samples.map { input in
+                    var value = input * powf(10, -6.0 / 20)
+                    for filter in reference { value = filter.process(sample: value, channel: channel) }
+                    return value
+                }
+                samples.withUnsafeMutableBufferPointer {
+                    eq.process(buffer: $0.baseAddress!, frameCount: $0.count, channel: channel)
+                }
+                for (actual, wanted) in zip(samples, expected) {
+                    XCTAssertEqual(actual, wanted, accuracy: 0.000001)
+                }
+            }
+        }
+    }
+
     func testEveryVintagePresetSupportsExtendedIntensity() throws {
         let input: [Float] = (0..<8192).map { 0.12 * sin(Float($0) * 0.13) }
         for preset in VintagePreset.allCases {
