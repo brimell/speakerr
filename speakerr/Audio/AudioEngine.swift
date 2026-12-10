@@ -5,19 +5,41 @@ import AudioToolbox
 import Accelerate
 import os
 
-class AudioEngine: ObservableObject {
-    private struct RealtimeUIState {
-        var eqStagePeakSample: Float = 0.0
-        var eqStagePeakHoldSample: Float = 0.0
-        var eqStageClippingDetected = false
-        var outputLimiterEngaged = false
-        var outputPeakSample: Float = 0.0
-        var outputPeakHoldSample: Float = 0.0
-        var outputStageClippingDetected = false
-        var clippingDetected = false
-        var spectrumBins: [Float] = Array(repeating: 0.0, count: SpectrumAnalyzer.defaultBarCount)
+struct RealtimeUIState: Equatable {
+    var eqStagePeakSample: Float = 0.0
+    var eqStagePeakHoldSample: Float = 0.0
+    var eqStageClippingDetected = false
+    var outputLimiterEngaged = false
+    var outputPeakSample: Float = 0.0
+    var outputPeakHoldSample: Float = 0.0
+    var outputStageClippingDetected = false
+    var clippingDetected = false
+    var spectrumBins: [Float] = Array(repeating: 0.0, count: SpectrumAnalyzer.defaultBarCount)
+}
+
+// Published as one snapshot so each changed timer tick emits at most once.
+final class AudioMeterState: ObservableObject {
+    @Published private(set) var snapshot = RealtimeUIState()
+
+    func publish(_ next: RealtimeUIState) {
+        guard next != snapshot else { return }
+        snapshot = next
     }
 
+    func resetSpectrum() {
+        var next = snapshot
+        next.spectrumBins = RealtimeUIState().spectrumBins
+        publish(next)
+    }
+
+    func resetSafetyMeters() {
+        var next = RealtimeUIState()
+        next.spectrumBins = snapshot.spectrumBins
+        publish(next)
+    }
+}
+
+class AudioEngine: ObservableObject {
     static let supportedIOBufferFrames: [UInt32] = [64, 128, 256, 512, 1024, 2048, 4096]
     static let defaultIOBufferFrames: UInt32 = 256
     static let defaultRingBufferCapacityMultiplier: UInt32 = 4
@@ -57,17 +79,8 @@ class AudioEngine: ObservableObject {
     @Published var limiterEnabled: Bool = false
     @Published var limiterCeilingDB: Float = -1.0
     @Published var autoStopClippingEnabled: Bool = false
-    @Published private(set) var eqStagePeakSample: Float = 0.0
-    @Published private(set) var eqStagePeakHoldSample: Float = 0.0
-    @Published private(set) var eqStageClippingDetected: Bool = false
-    @Published private(set) var outputLimiterEngaged: Bool = false
-    @Published private(set) var outputPeakSample: Float = 0.0
-    @Published private(set) var outputPeakHoldSample: Float = 0.0
-    @Published private(set) var outputStageClippingDetected: Bool = false
-    @Published private(set) var spectrumBins: [Float] = Array(repeating: 0.0, count: SpectrumAnalyzer.defaultBarCount)
-
-    // Backward-compatible alias for existing UI usage.
-    @Published private(set) var clippingDetected: Bool = false
+    // Meter changes are observed only by the small live-display views.
+    let meters = AudioMeterState()
 
     private var autoStopClippingRuntimeEnabled = false
     private var lastAutoPreGainAdjustmentTime: TimeInterval = 0
@@ -926,15 +939,7 @@ class AudioEngine: ObservableObject {
             state
         }
 
-        eqStagePeakSample = snapshot.eqStagePeakSample
-        eqStagePeakHoldSample = snapshot.eqStagePeakHoldSample
-        eqStageClippingDetected = snapshot.eqStageClippingDetected
-        outputLimiterEngaged = snapshot.outputLimiterEngaged
-        outputPeakSample = snapshot.outputPeakSample
-        outputPeakHoldSample = snapshot.outputPeakHoldSample
-        outputStageClippingDetected = snapshot.outputStageClippingDetected
-        clippingDetected = snapshot.clippingDetected
-        spectrumBins = snapshot.spectrumBins
+        meters.publish(snapshot)
     }
 
     // Called when input data is available from BlackHole
@@ -1214,7 +1219,7 @@ class AudioEngine: ObservableObject {
         }
 
         DispatchQueue.main.async { [weak self] in
-            self?.spectrumBins = resetBins
+            self?.meters.resetSpectrum()
         }
     }
 
@@ -1244,14 +1249,7 @@ class AudioEngine: ObservableObject {
 
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.eqStagePeakSample = 0
-            self.eqStagePeakHoldSample = 0
-            self.eqStageClippingDetected = false
-            self.outputLimiterEngaged = false
-            self.outputPeakSample = 0
-            self.outputPeakHoldSample = 0
-            self.outputStageClippingDetected = false
-            self.clippingDetected = false
+            self.meters.resetSafetyMeters()
         }
     }
 }

@@ -701,8 +701,8 @@ struct ContentView: View {
     }
 
     private var spectrumGraph: some View {
-        SpectrumAnalyzerView(
-            bars: audioEngine.spectrumBins,
+        LiveSpectrumView(
+            meters: audioEngine.meters,
             isRunning: audioEngine.isRunning,
             sampleRate: audioEngine.processingSampleRate,
             isNormalized: $normalizeSpectrumAnalyzer
@@ -1022,39 +1022,7 @@ struct ContentView: View {
                 .font(.caption2)
                 .foregroundColor(.secondary)
 
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(audioEngine.eqStageClippingDetected ? Color.red : Color.secondary.opacity(0.28))
-                    .frame(width: 8, height: 8)
-
-                Text(audioEngine.eqStageClippingDetected ? "EQ stage clipping" : "EQ stage clean")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundColor(audioEngine.eqStageClippingDetected ? .red : .secondary)
-
-                Spacer()
-
-                Text(eqPeakLabel)
-                    .font(.caption2.monospacedDigit())
-                    .foregroundColor(.secondary)
-            }
-            .help("Headroom + EQ stage peak/clipping monitor.")
-
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(outputStatusIndicatorColor)
-                    .frame(width: 8, height: 8)
-
-                Text(outputStatusText)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundColor(outputStatusColor)
-
-                Spacer()
-
-                Text(outputPeakLabel)
-                    .font(.caption2.monospacedDigit())
-                    .foregroundColor(.secondary)
-            }
-            .help("Post-EQ limiter activity and final output clipping monitor.")
+            SafetyMeterRows(meters: audioEngine.meters)
 
             HStack {
                 Spacer()
@@ -1169,39 +1137,7 @@ struct ContentView: View {
                 }
             }
 
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(audioEngine.eqStageClippingDetected ? Color.red : Color.secondary.opacity(0.28))
-                    .frame(width: 8, height: 8)
-
-                Text(audioEngine.eqStageClippingDetected ? "EQ stage clipping" : "EQ stage clean")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundColor(audioEngine.eqStageClippingDetected ? .red : .secondary)
-
-                Spacer()
-
-                Text(eqPeakLabel)
-                    .font(.caption2.monospacedDigit())
-                    .foregroundColor(.secondary)
-            }
-            .help("Headroom + EQ stage peak/clipping monitor.")
-
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(outputStatusIndicatorColor)
-                    .frame(width: 8, height: 8)
-
-                Text(outputStatusText)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundColor(outputStatusColor)
-
-                Spacer()
-
-                Text(outputPeakLabel)
-                    .font(.caption2.monospacedDigit())
-                    .foregroundColor(.secondary)
-            }
-            .help("Post-EQ limiter activity and final output clipping monitor.")
+            SafetyMeterRows(meters: audioEngine.meters)
 
             HStack {
                 Spacer()
@@ -1214,69 +1150,6 @@ struct ContentView: View {
                 .help("Reset current and peak-hold safety meters.")
             }
         }
-    }
-
-    private var eqPeakLabel: String {
-        meterLabel(
-            current: audioEngine.eqStagePeakSample,
-            hold: audioEngine.eqStagePeakHoldSample,
-            prefix: "EQ"
-        )
-    }
-
-    private var outputPeakLabel: String {
-        meterLabel(
-            current: audioEngine.outputPeakSample,
-            hold: audioEngine.outputPeakHoldSample,
-            prefix: "Out"
-        )
-    }
-
-    private var outputStatusText: String {
-        if audioEngine.outputStageClippingDetected {
-            return "Output clipping"
-        }
-        if audioEngine.outputLimiterEngaged {
-            return "Output limited"
-        }
-        return "Output clean"
-    }
-
-    private var outputStatusColor: Color {
-        if audioEngine.outputStageClippingDetected {
-            return .red
-        }
-        if audioEngine.outputLimiterEngaged {
-            return .orange
-        }
-        return .secondary
-    }
-
-    private var outputStatusIndicatorColor: Color {
-        if audioEngine.outputStageClippingDetected {
-            return .red
-        }
-        if audioEngine.outputLimiterEngaged {
-            return .orange
-        }
-        return Color.secondary.opacity(0.28)
-    }
-
-    private func meterLabel(current: Float, hold: Float, prefix: String) -> String {
-        let currentDB = dbfsString(from: current)
-        let holdDB = dbfsString(from: hold)
-        return "\(prefix) \(currentDB) (pk \(holdDB))"
-    }
-
-    private func dbfsString(from peak: Float) -> String {
-        guard peak > 0 else { return "-inf dBFS" }
-
-        let dBFS = 20.0 * log10(Double(peak))
-        if dBFS >= 0 {
-            return String(format: "+%.1f dBFS", dBFS)
-        }
-
-        return String(format: "%.1f dBFS", dBFS)
     }
 
     private var presetControls: some View {
@@ -2668,4 +2541,128 @@ private struct SpectrumAnalyzerView: View {
     ContentView()
         .environmentObject(AudioEngine())
         .environmentObject(EQModel())
+}
+
+// Keep high-frequency observations outside ContentView's layout and EQ controls.
+private struct SafetyMeterRows: View {
+    @ObservedObject var meters: AudioMeterState
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(meters.snapshot.eqStageClippingDetected ? Color.red : Color.secondary.opacity(0.28))
+                    .frame(width: 8, height: 8)
+
+                Text(meters.snapshot.eqStageClippingDetected ? "EQ stage clipping" : "EQ stage clean")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(meters.snapshot.eqStageClippingDetected ? .red : .secondary)
+
+                Spacer()
+
+                Text(eqPeakLabel)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundColor(.secondary)
+            }
+            .help("Headroom + EQ stage peak/clipping monitor.")
+
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(outputStatusIndicatorColor)
+                    .frame(width: 8, height: 8)
+
+                Text(outputStatusText)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(outputStatusColor)
+
+                Spacer()
+
+                Text(outputPeakLabel)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundColor(.secondary)
+            }
+            .help("Post-EQ limiter activity and final output clipping monitor.")
+
+        }
+    }
+
+    private var eqPeakLabel: String {
+        meterLabel(
+            current: meters.snapshot.eqStagePeakSample,
+            hold: meters.snapshot.eqStagePeakHoldSample,
+            prefix: "EQ"
+        )
+    }
+
+    private var outputPeakLabel: String {
+        meterLabel(
+            current: meters.snapshot.outputPeakSample,
+            hold: meters.snapshot.outputPeakHoldSample,
+            prefix: "Out"
+        )
+    }
+
+    private var outputStatusText: String {
+        if meters.snapshot.outputStageClippingDetected {
+            return "Output clipping"
+        }
+        if meters.snapshot.outputLimiterEngaged {
+            return "Output limited"
+        }
+        return "Output clean"
+    }
+
+    private var outputStatusColor: Color {
+        if meters.snapshot.outputStageClippingDetected {
+            return .red
+        }
+        if meters.snapshot.outputLimiterEngaged {
+            return .orange
+        }
+        return .secondary
+    }
+
+    private var outputStatusIndicatorColor: Color {
+        if meters.snapshot.outputStageClippingDetected {
+            return .red
+        }
+        if meters.snapshot.outputLimiterEngaged {
+            return .orange
+        }
+        return Color.secondary.opacity(0.28)
+    }
+
+    private func meterLabel(current: Float, hold: Float, prefix: String) -> String {
+        let currentDB = dbfsString(from: current)
+        let holdDB = dbfsString(from: hold)
+        return "\(prefix) \(currentDB) (pk \(holdDB))"
+    }
+
+    private func dbfsString(from peak: Float) -> String {
+        guard peak > 0 else { return "-inf dBFS" }
+
+        let dBFS = 20.0 * log10(Double(peak))
+        if dBFS >= 0 {
+            return String(format: "+%.1f dBFS", dBFS)
+        }
+
+        return String(format: "%.1f dBFS", dBFS)
+    }
+
+}
+
+private struct LiveSpectrumView: View {
+    @ObservedObject var meters: AudioMeterState
+    let isRunning: Bool
+    let sampleRate: Double
+    @Binding var isNormalized: Bool
+
+    var body: some View {
+        SpectrumAnalyzerView(
+            bars: meters.snapshot.spectrumBins,
+            isRunning: isRunning,
+            sampleRate: sampleRate,
+            isNormalized: $isNormalized
+        )
+    }
 }
