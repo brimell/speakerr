@@ -14,6 +14,8 @@ class EQModel: ObservableObject {
         var volume: Float
         var selectedBuiltInPresetName: String?
         var selectedCustomPresetID: String?
+        var selectedVintagePresetName: String?
+        var vintageConfiguration: VintageEffectConfiguration
     }
 
     @Published var parametricBands: [EQBand] = EQBand.defaultTenBand
@@ -27,6 +29,8 @@ class EQModel: ObservableObject {
     @Published var volume: Float = 1.0
     @Published var selectedBuiltInPreset: BuiltInPreset? = .flat
     @Published var selectedCustomPreset: CustomPreset? = nil
+    @Published var selectedVintagePreset: VintagePreset? = nil
+    @Published var vintageConfiguration: VintageEffectConfiguration = .disabled
 
     // Current device profile tracking
     @Published var currentDeviceUID: String?
@@ -46,6 +50,18 @@ class EQModel: ObservableObject {
 
     var legacyGains: [Float] {
         parametricBands.map { $0.gain }
+    }
+
+    /// Effective vintage configuration sent to the real-time DSP engine (respects master Audio bypass).
+    var effectiveVintageConfigurationForEngine: VintageEffectConfiguration {
+        guard isEnabled else { return .disabled }
+        return vintageConfiguration
+    }
+
+    /// True when a built-in vintage preset is selected and its parameters have been tweaked by the user.
+    var isVintageModifiedFromPreset: Bool {
+        guard let selectedVintagePreset else { return false }
+        return selectedVintagePreset.configuration != vintageConfiguration
     }
 
     private var cancellables = Set<AnyCancellable>()
@@ -144,6 +160,19 @@ class EQModel: ObservableObject {
             }
             .store(in: &cancellables)
 
+        $vintageConfiguration
+            .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.schedulePersistence(settings: true, profile: true)
+            }
+            .store(in: &cancellables)
+
+        $selectedVintagePreset
+            .sink { [weak self] _ in
+                self?.schedulePersistence(settings: true, profile: true)
+            }
+            .store(in: &cancellables)
+
         $usePerDeviceVolume
             .sink { [weak self] _ in
                 self?.schedulePersistence(settings: true)
@@ -184,6 +213,8 @@ class EQModel: ObservableObject {
             isEQFiltersEnabled = true
             selectedBuiltInPreset = .flat
             selectedCustomPreset = nil
+            selectedVintagePreset = nil
+            vintageConfiguration = .disabled
             pendingCustomPresetID = nil
             isLoadingProfile = false
         }
@@ -210,7 +241,9 @@ class EQModel: ObservableObject {
             isEQEnabled: isEnabled,
             isEQFiltersEnabled: isEQFiltersEnabled,
             selectedBuiltInPresetName: selectedBuiltInPreset?.rawValue,
-            selectedCustomPresetID: selectedCustomPreset?.id.uuidString ?? pendingCustomPresetID
+            selectedCustomPresetID: selectedCustomPreset?.id.uuidString ?? pendingCustomPresetID,
+            selectedVintagePresetName: selectedVintagePreset?.rawValue,
+            vintageConfiguration: vintageConfiguration.isConfigured ? vintageConfiguration : nil
         )
         hasDeviceProfile = true
     }
@@ -234,9 +267,11 @@ class EQModel: ObservableObject {
         }
         isEnabled = profile.isEQEnabled
         isEQFiltersEnabled = profile.isEQFiltersEnabled
+        vintageConfiguration = profile.effectiveVintageConfiguration
         applyStoredPresetSelection(
             builtInPresetName: profile.selectedBuiltInPresetName,
-            customPresetID: profile.selectedCustomPresetID
+            customPresetID: profile.selectedCustomPresetID,
+            vintagePresetName: profile.selectedVintagePresetName
         )
         isLoadingProfile = false
     }
@@ -262,7 +297,9 @@ class EQModel: ObservableObject {
             isEQEnabled: isEnabled,
             isEQFiltersEnabled: isEQFiltersEnabled,
             selectedBuiltInPresetName: selectedBuiltInPreset?.rawValue,
-            selectedCustomPresetID: selectedCustomPreset?.id.uuidString ?? pendingCustomPresetID
+            selectedCustomPresetID: selectedCustomPreset?.id.uuidString ?? pendingCustomPresetID,
+            selectedVintagePresetName: selectedVintagePreset?.rawValue,
+            vintageConfiguration: vintageConfiguration.isConfigured ? vintageConfiguration : nil
         )
         hasDeviceProfile = true
     }
@@ -271,26 +308,113 @@ class EQModel: ObservableObject {
         recordHistorySnapshot(context: "preset-built-in")
         selectedBuiltInPreset = preset
         selectedCustomPreset = nil
+        selectedVintagePreset = nil
         pendingCustomPresetID = nil
         parametricBands = preset.bands
         preGain = 0.0
         outputGain = 0.0
+        vintageConfiguration = .disabled
+    }
+
+    func applyVintagePreset(_ preset: VintagePreset) {
+        recordHistorySnapshot(context: "preset-vintage")
+        // If switching away from a conventional built-in or custom preset, reset creative EQ bands to flat
+        // while preserving any custom/AutoEQ corrective bands when neither built-in nor custom preset was selected.
+        if selectedBuiltInPreset != nil || selectedCustomPreset != nil {
+            parametricBands = BuiltInPreset.flat.bands
+            preGain = 0.0
+            outputGain = 0.0
+        }
+        selectedBuiltInPreset = nil
+        selectedCustomPreset = nil
+        pendingCustomPresetID = nil
+        selectedVintagePreset = preset
+        vintageConfiguration = preset.configuration
     }
 
     func applyCustomPreset(_ preset: CustomPreset) {
         recordHistorySnapshot(context: "preset-custom")
         selectedCustomPreset = preset
         selectedBuiltInPreset = nil
+        selectedVintagePreset = nil
         pendingCustomPresetID = nil
         parametricBands = preset.effectiveBands
         preGain = Self.clampPreGain(preset.preGain)
         outputGain = Self.clampOutputGain(preset.outputGain)
         limiterEnabled = preset.limiterEnabled
         limiterCeilingDB = preset.limiterCeilingDB
+        vintageConfiguration = preset.effectiveVintageConfiguration
     }
 
     func reset() {
         applyBuiltInPreset(.flat)
+    }
+
+    // MARK: - Vintage Emulation Controls
+
+    func setVintageEnabled(_ enabled: Bool) {
+        recordHistorySnapshot(context: "vintage-enabled")
+        var updated = vintageConfiguration
+        updated.isEnabled = enabled
+        if enabled && !updated.isConfigured {
+            // Default to the primary 1920s Acoustic Gramophone preset if user turns on Vintage with no prior preset
+            let defaultPreset: VintagePreset = .acousticGramophone1920s
+            selectedVintagePreset = defaultPreset
+            selectedBuiltInPreset = nil
+            selectedCustomPreset = nil
+            updated = defaultPreset.configuration
+        } else {
+            updated.isConfigured = true
+        }
+        updated.sanitize()
+        vintageConfiguration = updated
+    }
+
+    func setVintageIntensity(_ value: Float) {
+        mutateVintageConfiguration(context: "vintage-intensity") { cfg in
+            cfg.intensity = value
+        }
+    }
+
+    func setVintageRecordCondition(_ condition: VintageRecordCondition) {
+        mutateVintageConfiguration(context: "vintage-condition") { cfg in
+            cfg.applyRecordCondition(condition)
+        }
+    }
+
+    func mutateVintageConfiguration(
+        context: String = "vintage-param",
+        _ mutate: (inout VintageEffectConfiguration) -> Void
+    ) {
+        recordHistorySnapshot(context: context)
+        var updated = vintageConfiguration
+        updated.isConfigured = true
+        mutate(&updated)
+        updated.sanitize()
+        vintageConfiguration = updated
+        if selectedCustomPreset != nil {
+            selectedCustomPreset = nil
+            pendingCustomPresetID = nil
+        }
+    }
+
+    func resetVintageToPresetDefaults() {
+        recordHistorySnapshot(context: "vintage-reset-defaults")
+        if let selectedVintagePreset {
+            vintageConfiguration = selectedVintagePreset.configuration
+        } else if let matchingPreset = VintagePreset.allCases.first(where: { $0.configuration.medium == vintageConfiguration.medium }) {
+            selectedVintagePreset = matchingPreset
+            vintageConfiguration = matchingPreset.configuration
+        } else {
+            selectedVintagePreset = .acousticGramophone1920s
+            vintageConfiguration = VintagePreset.acousticGramophone1920s.configuration
+        }
+    }
+
+    func disableVintageProcessing() {
+        recordHistorySnapshot(context: "vintage-disable")
+        selectedVintagePreset = nil
+        vintageConfiguration = .disabled
     }
 
     func clearPresetSelection() {
@@ -304,6 +428,7 @@ class EQModel: ObservableObject {
            let pendingUUID = UUID(uuidString: pendingCustomPresetID),
            let resolvedPreset = customPresets.first(where: { $0.id == pendingUUID }) {
             selectedBuiltInPreset = nil
+            selectedVintagePreset = nil
             selectedCustomPreset = resolvedPreset
             self.pendingCustomPresetID = nil
             return
@@ -570,7 +695,9 @@ class EQModel: ObservableObject {
             autoStopClippingEnabled: autoStopClippingEnabled,
             volume: volume,
             selectedBuiltInPresetName: selectedBuiltInPreset?.rawValue,
-            selectedCustomPresetID: selectedCustomPreset?.id.uuidString ?? pendingCustomPresetID
+            selectedCustomPresetID: selectedCustomPreset?.id.uuidString ?? pendingCustomPresetID,
+            selectedVintagePresetName: selectedVintagePreset?.rawValue,
+            vintageConfiguration: vintageConfiguration
         )
     }
 
@@ -585,9 +712,11 @@ class EQModel: ObservableObject {
         limiterCeilingDB = snapshot.limiterCeilingDB
         autoStopClippingEnabled = snapshot.autoStopClippingEnabled
         volume = snapshot.volume
+        vintageConfiguration = snapshot.vintageConfiguration
         applyStoredPresetSelection(
             builtInPresetName: snapshot.selectedBuiltInPresetName,
-            customPresetID: snapshot.selectedCustomPresetID
+            customPresetID: snapshot.selectedCustomPresetID,
+            vintagePresetName: snapshot.selectedVintagePresetName
         )
         isApplyingHistorySnapshot = false
     }
@@ -692,6 +821,8 @@ class EQModel: ObservableObject {
             settings.volume = volume
             settings.usePerDeviceVolume = usePerDeviceVolume
             settings.autoSaveEnabled = autoSaveEnabled
+            settings.selectedVintagePresetName = selectedVintagePreset?.rawValue
+            settings.vintageConfiguration = vintageConfiguration.isConfigured ? vintageConfiguration : nil
 
             if let preset = selectedBuiltInPreset {
                 settings.selectedBuiltInPresetName = preset.rawValue
@@ -709,7 +840,22 @@ class EQModel: ObservableObject {
         }
     }
 
-    private func applyStoredPresetSelection(builtInPresetName: String?, customPresetID: String?) {
+    private func applyStoredPresetSelection(
+        builtInPresetName: String?,
+        customPresetID: String?,
+        vintagePresetName: String? = nil
+    ) {
+        if let vintagePresetName,
+           let vintagePreset = VintagePreset(rawValue: vintagePresetName) {
+            selectedVintagePreset = vintagePreset
+            selectedBuiltInPreset = nil
+            selectedCustomPreset = nil
+            pendingCustomPresetID = nil
+            return
+        }
+
+        selectedVintagePreset = nil
+
         if let builtInPresetName,
            let preset = BuiltInPreset(rawValue: builtInPresetName) {
             selectedBuiltInPreset = preset
@@ -743,17 +889,13 @@ class EQModel: ObservableObject {
             volume = settings.volume
             usePerDeviceVolume = settings.usePerDeviceVolume
             autoSaveEnabled = settings.autoSaveEnabled
+            vintageConfiguration = settings.vintageConfiguration ?? .disabled
 
-            if let presetName = settings.selectedBuiltInPresetName,
-               let preset = BuiltInPreset(rawValue: presetName) {
-                selectedBuiltInPreset = preset
-                selectedCustomPreset = nil
-                pendingCustomPresetID = nil
-            } else if let customPresetID = settings.selectedCustomPresetID {
-                selectedBuiltInPreset = nil
-                selectedCustomPreset = nil
-                pendingCustomPresetID = customPresetID
-            }
+            applyStoredPresetSelection(
+                builtInPresetName: settings.selectedBuiltInPresetName,
+                customPresetID: settings.selectedCustomPresetID,
+                vintagePresetName: settings.selectedVintagePresetName
+            )
             return
         }
 
@@ -774,6 +916,8 @@ class EQModel: ObservableObject {
         limiterCeilingDB = -1.0
         autoStopClippingEnabled = UserDefaults.standard.object(forKey: legacyAutoStopClippingKey) as? Bool ?? false
         usePerDeviceVolume = true
+        selectedVintagePreset = nil
+        vintageConfiguration = .disabled
 
         if let presetName = UserDefaults.standard.string(forKey: legacyBuiltInPresetKey),
            let preset = BuiltInPreset(rawValue: presetName) {
@@ -831,8 +975,11 @@ extension EQModel {
             }
         }
 
-        let safeMagnitude = max(totalMagnitude, 1e-7)
-        return 20.0 * log10f(safeMagnitude)
+        var totalDB = 20.0 * log10f(max(totalMagnitude, 1e-7))
+        if vintageConfiguration.isEffectivelyActive {
+            totalDB += vintageConfiguration.colorationResponseDB(at: frequency, sampleRate: sampleRate)
+        }
+        return totalDB
     }
 
     private static func biquadMagnitude(for band: EQBand, at frequency: Float, sampleRate: Float) -> Float {

@@ -47,8 +47,9 @@ struct CustomPreset: Codable, Identifiable, Equatable {
     var outputGain: Float
     var limiterEnabled: Bool
     var limiterCeilingDB: Float
+    var vintageConfiguration: VintageEffectConfiguration?
 
-    init(name: String, values: [Float]) {
+    init(name: String, values: [Float], vintageConfiguration: VintageEffectConfiguration? = nil) {
         self.id = UUID()
         self.name = name
         self.values = values
@@ -57,9 +58,18 @@ struct CustomPreset: Codable, Identifiable, Equatable {
         self.outputGain = 0.0
         self.limiterEnabled = false
         self.limiterCeilingDB = -1.0
+        self.vintageConfiguration = vintageConfiguration
     }
 
-    init(name: String, bands: [EQBand], preGain: Float = 0.0, outputGain: Float = 0.0, limiterEnabled: Bool = false, limiterCeilingDB: Float = -1.0) {
+    init(
+        name: String,
+        bands: [EQBand],
+        preGain: Float = 0.0,
+        outputGain: Float = 0.0,
+        limiterEnabled: Bool = false,
+        limiterCeilingDB: Float = -1.0,
+        vintageConfiguration: VintageEffectConfiguration? = nil
+    ) {
         self.id = UUID()
         self.name = name
         self.values = bands.map { $0.gain }
@@ -68,10 +78,15 @@ struct CustomPreset: Codable, Identifiable, Equatable {
         self.outputGain = outputGain
         self.limiterEnabled = limiterEnabled
         self.limiterCeilingDB = limiterCeilingDB
+        self.vintageConfiguration = vintageConfiguration
     }
 
     var effectiveBands: [EQBand] {
         parametricBands ?? EQBand.tenBand(withGains: values)
+    }
+
+    var effectiveVintageConfiguration: VintageEffectConfiguration {
+        vintageConfiguration ?? .disabled
     }
 
     enum CodingKeys: String, CodingKey {
@@ -83,6 +98,7 @@ struct CustomPreset: Codable, Identifiable, Equatable {
         case outputGain
         case limiterEnabled
         case limiterCeilingDB
+        case vintageConfiguration
     }
 
     init(from decoder: Decoder) throws {
@@ -95,6 +111,7 @@ struct CustomPreset: Codable, Identifiable, Equatable {
         outputGain = try container.decodeIfPresent(Float.self, forKey: .outputGain) ?? 0.0
         limiterEnabled = try container.decodeIfPresent(Bool.self, forKey: .limiterEnabled) ?? false
         limiterCeilingDB = try container.decodeIfPresent(Float.self, forKey: .limiterCeilingDB) ?? -1.0
+        vintageConfiguration = try container.decodeIfPresent(VintageEffectConfiguration.self, forKey: .vintageConfiguration)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -107,6 +124,7 @@ struct CustomPreset: Codable, Identifiable, Equatable {
         try container.encode(outputGain, forKey: .outputGain)
         try container.encode(limiterEnabled, forKey: .limiterEnabled)
         try container.encode(limiterCeilingDB, forKey: .limiterCeilingDB)
+        try container.encodeIfPresent(vintageConfiguration, forKey: .vintageConfiguration)
     }
 }
 
@@ -120,14 +138,24 @@ class PresetManager: ObservableObject {
         loadPresets()
     }
 
-    func savePreset(name: String, bands: [EQBand], preGain: Float = 0.0, outputGain: Float = 0.0, limiterEnabled: Bool = false, limiterCeilingDB: Float = -1.0) {
+    func savePreset(
+        name: String,
+        bands: [EQBand],
+        preGain: Float = 0.0,
+        outputGain: Float = 0.0,
+        limiterEnabled: Bool = false,
+        limiterCeilingDB: Float = -1.0,
+        vintageConfiguration: VintageEffectConfiguration? = nil
+    ) {
+        let storedVintage = (vintageConfiguration?.isConfigured == true) ? vintageConfiguration : nil
         let preset = CustomPreset(
             name: name,
             bands: bands,
             preGain: preGain,
             outputGain: outputGain,
             limiterEnabled: limiterEnabled,
-            limiterCeilingDB: limiterCeilingDB
+            limiterCeilingDB: limiterCeilingDB,
+            vintageConfiguration: storedVintage
         )
         customPresets.append(preset)
         persistPresets()
@@ -138,7 +166,15 @@ class PresetManager: ObservableObject {
         persistPresets()
     }
 
-    func updatePreset(_ preset: CustomPreset, bands: [EQBand], preGain: Float = 0.0, outputGain: Float = 0.0, limiterEnabled: Bool = false, limiterCeilingDB: Float = -1.0) {
+    func updatePreset(
+        _ preset: CustomPreset,
+        bands: [EQBand],
+        preGain: Float = 0.0,
+        outputGain: Float = 0.0,
+        limiterEnabled: Bool = false,
+        limiterCeilingDB: Float = -1.0,
+        vintageConfiguration: VintageEffectConfiguration? = nil
+    ) {
         if let index = customPresets.firstIndex(where: { $0.id == preset.id }) {
             customPresets[index].values = bands.map { $0.gain }
             customPresets[index].parametricBands = bands
@@ -146,6 +182,7 @@ class PresetManager: ObservableObject {
             customPresets[index].outputGain = outputGain
             customPresets[index].limiterEnabled = limiterEnabled
             customPresets[index].limiterCeilingDB = limiterCeilingDB
+            customPresets[index].vintageConfiguration = (vintageConfiguration?.isConfigured == true) ? vintageConfiguration : nil
             persistPresets()
         }
     }

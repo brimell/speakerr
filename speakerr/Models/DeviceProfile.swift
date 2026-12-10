@@ -19,6 +19,8 @@ struct DeviceProfile: Codable, Identifiable {
     var isEQFiltersEnabled: Bool
     var selectedBuiltInPresetName: String?
     var selectedCustomPresetID: String?
+    var selectedVintagePresetName: String?
+    var vintageConfiguration: VintageEffectConfiguration?
 
     init(
         deviceUID: String,
@@ -34,7 +36,9 @@ struct DeviceProfile: Codable, Identifiable {
         isEQEnabled: Bool = true,
         isEQFiltersEnabled: Bool = true,
         selectedBuiltInPresetName: String? = nil,
-        selectedCustomPresetID: String? = nil
+        selectedCustomPresetID: String? = nil,
+        selectedVintagePresetName: String? = nil,
+        vintageConfiguration: VintageEffectConfiguration? = nil
     ) {
         self.deviceUID = deviceUID
         self.deviceName = deviceName
@@ -50,6 +54,8 @@ struct DeviceProfile: Codable, Identifiable {
         self.isEQFiltersEnabled = isEQFiltersEnabled
         self.selectedBuiltInPresetName = selectedBuiltInPresetName
         self.selectedCustomPresetID = selectedCustomPresetID
+        self.selectedVintagePresetName = selectedVintagePresetName
+        self.vintageConfiguration = vintageConfiguration
     }
 
     var effectiveBands: [EQBand] {
@@ -57,6 +63,10 @@ struct DeviceProfile: Codable, Identifiable {
             return parametricBands
         }
         return EQBand.tenBand(withGains: eqBands.map { Float($0) })
+    }
+
+    var effectiveVintageConfiguration: VintageEffectConfiguration {
+        vintageConfiguration ?? .disabled
     }
 
     enum CodingKeys: String, CodingKey {
@@ -74,6 +84,8 @@ struct DeviceProfile: Codable, Identifiable {
         case isEQFiltersEnabled
         case selectedBuiltInPresetName
         case selectedCustomPresetID
+        case selectedVintagePresetName
+        case vintageConfiguration
     }
 
     init(from decoder: Decoder) throws {
@@ -93,6 +105,8 @@ struct DeviceProfile: Codable, Identifiable {
         isEQFiltersEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEQFiltersEnabled) ?? true
         selectedBuiltInPresetName = try container.decodeIfPresent(String.self, forKey: .selectedBuiltInPresetName)
         selectedCustomPresetID = try container.decodeIfPresent(String.self, forKey: .selectedCustomPresetID)
+        selectedVintagePresetName = try container.decodeIfPresent(String.self, forKey: .selectedVintagePresetName)
+        vintageConfiguration = try container.decodeIfPresent(VintageEffectConfiguration.self, forKey: .vintageConfiguration)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -112,6 +126,8 @@ struct DeviceProfile: Codable, Identifiable {
         try container.encode(isEQFiltersEnabled, forKey: .isEQFiltersEnabled)
         try container.encode(selectedBuiltInPresetName, forKey: .selectedBuiltInPresetName)
         try container.encode(selectedCustomPresetID, forKey: .selectedCustomPresetID)
+        try container.encodeIfPresent(selectedVintagePresetName, forKey: .selectedVintagePresetName)
+        try container.encodeIfPresent(vintageConfiguration, forKey: .vintageConfiguration)
     }
 }
 
@@ -154,8 +170,11 @@ class DeviceProfileManager: ObservableObject {
         isEQEnabled: Bool,
         isEQFiltersEnabled: Bool,
         selectedBuiltInPresetName: String? = nil,
-        selectedCustomPresetID: String? = nil
+        selectedCustomPresetID: String? = nil,
+        selectedVintagePresetName: String? = nil,
+        vintageConfiguration: VintageEffectConfiguration? = nil
     ) {
+        let storedVintage = (vintageConfiguration?.isConfigured == true) ? vintageConfiguration : nil
         let profile = DeviceProfile(
             deviceUID: deviceUID,
             deviceName: deviceName,
@@ -170,7 +189,9 @@ class DeviceProfileManager: ObservableObject {
             isEQEnabled: isEQEnabled,
             isEQFiltersEnabled: isEQFiltersEnabled,
             selectedBuiltInPresetName: selectedBuiltInPresetName,
-            selectedCustomPresetID: selectedCustomPresetID
+            selectedCustomPresetID: selectedCustomPresetID,
+            selectedVintagePresetName: selectedVintagePresetName,
+            vintageConfiguration: storedVintage
         )
         saveProfile(profile)
     }
@@ -258,7 +279,7 @@ struct DeviceInfo {
     static func hasHardwareVolumeControl(_ deviceID: AudioDeviceID) -> Bool {
         var propertyAddress = AudioObjectPropertyAddress(
             mSelector: kAudioDevicePropertyVolumeScalar,
-            mScope: kAudioDevicePropertyScopeOutput,
+            mScope: kAudioObjectPropertyScopeOutput,
             mElement: kAudioObjectPropertyElementMain
         )
 

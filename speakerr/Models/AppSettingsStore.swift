@@ -16,6 +16,8 @@ struct AppSettings: Codable {
     var autoSaveEnabled: Bool = true
     var selectedBuiltInPresetName: String? = nil
     var selectedCustomPresetID: String? = nil
+    var selectedVintagePresetName: String? = nil
+    var vintageConfiguration: VintageEffectConfiguration? = nil
     var selectedInputDeviceID: Int32? = nil
     var selectedOutputDeviceID: Int32? = nil
     var selectedOutputDeviceUIDs: [String]? = nil
@@ -39,6 +41,8 @@ struct AppSettings: Codable {
         case autoSaveEnabled
         case selectedBuiltInPresetName
         case selectedCustomPresetID
+        case selectedVintagePresetName
+        case vintageConfiguration
         case selectedInputDeviceID
         case selectedOutputDeviceID
         case selectedOutputDeviceUIDs
@@ -67,6 +71,8 @@ struct AppSettings: Codable {
         autoSaveEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoSaveEnabled) ?? true
         selectedBuiltInPresetName = try container.decodeIfPresent(String.self, forKey: .selectedBuiltInPresetName)
         selectedCustomPresetID = try container.decodeIfPresent(String.self, forKey: .selectedCustomPresetID)
+        selectedVintagePresetName = try container.decodeIfPresent(String.self, forKey: .selectedVintagePresetName)
+        vintageConfiguration = try container.decodeIfPresent(VintageEffectConfiguration.self, forKey: .vintageConfiguration)
         selectedInputDeviceID = try container.decodeIfPresent(Int32.self, forKey: .selectedInputDeviceID)
         selectedOutputDeviceID = try container.decodeIfPresent(Int32.self, forKey: .selectedOutputDeviceID)
         selectedOutputDeviceUIDs = try container.decodeIfPresent([String].self, forKey: .selectedOutputDeviceUIDs)
@@ -93,6 +99,8 @@ struct AppSettings: Codable {
         try container.encode(autoSaveEnabled, forKey: .autoSaveEnabled)
         try container.encode(selectedBuiltInPresetName, forKey: .selectedBuiltInPresetName)
         try container.encode(selectedCustomPresetID, forKey: .selectedCustomPresetID)
+        try container.encodeIfPresent(selectedVintagePresetName, forKey: .selectedVintagePresetName)
+        try container.encodeIfPresent(vintageConfiguration, forKey: .vintageConfiguration)
         try container.encode(selectedInputDeviceID, forKey: .selectedInputDeviceID)
         try container.encode(selectedOutputDeviceID, forKey: .selectedOutputDeviceID)
         try container.encode(selectedOutputDeviceUIDs, forKey: .selectedOutputDeviceUIDs)
