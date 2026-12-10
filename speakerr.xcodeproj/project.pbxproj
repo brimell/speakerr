@@ -52,6 +52,7 @@
 		80C666E8F3097CC6071D63D5 /* AcousticCalibrationSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20119903E936255D09B60A9 /* AcousticCalibrationSession.swift */; };
 		8F5CF7557BD3BDE09855A699 /* CalibrationDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81E25367C52708744B9298A5 /* CalibrationDiagnosticsTests.swift */; };
 		94BCF8EAAA30D2CC30A74461 /* SpeakerrViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F684B1928D6D0A88969F0886 /* SpeakerrViewModelTests.swift */; };
+		94F6F6B5C7DA828D732B27C2 /* VintageConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C732D348572332DB0F19D269 /* VintageConfiguration.swift */; };
 		96F6D008DA9A2143918315F4 /* EQBand.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD7CABC312C4E1EB4E0A16A /* EQBand.swift */; };
 		9925192EB8A00AE1B83B7F88 /* CalibrationMathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 011CC32FCF056B0F028F9C55 /* CalibrationMathTests.swift */; };
 		9AB79A90DB0DCFAD8A049519 /* SpeakerrPresentation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 01D45095684FB1DC050BAC6D /* SpeakerrPresentation.framework */; };
@@ -196,6 +197,7 @@
 		ABD7CABC312C4E1EB4E0A16A /* EQBand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EQBand.swift; sourceTree = "<group>"; };
 		AFEB06FAE4DC2C4EACA5119A /* CalibrationSignal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationSignal.swift; sourceTree = "<group>"; };
 		B29F4025CFCFC333D13AF228 /* AudioDeviceDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceDiscovery.swift; sourceTree = "<group>"; };
+		C732D348572332DB0F19D269 /* VintageConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VintageConfiguration.swift; sourceTree = "<group>"; };
 		C74BCAF6F0111ADCD6F8DD84 /* PresentationState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationState.swift; sourceTree = "<group>"; };
 		CA0304B167FC787CD22EC4EF /* AppSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsStore.swift; sourceTree = "<group>"; };
 		CC5F82320004E85B4A7097DB /* BiquadFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiquadFilter.swift; sourceTree = "<group>"; };
@@ -335,6 +337,7 @@
 				501BF7139711E0DC1316D187 /* FractionalDelayLine.swift */,
 				12DA737D41078DD6F572A38A /* StereoRingBuffer.swift */,
 				F9F54614D9BFBE2B231615D1 /* TransientSignalGenerator.swift */,
+				C732D348572332DB0F19D269 /* VintageConfiguration.swift */,
 			);
 			path = DSP;
 			sourceTree = "<group>";
@@ -645,6 +648,7 @@
 				288F294A077D581E043C57E1 /* StereoRingBuffer.swift in Sources */,
 				4A874E65BC4CEF428AE7C694 /* SystemAudioCapture.swift in Sources */,
 				F4F4D5A4D48D7CFB2F31CB44 /* TransientSignalGenerator.swift in Sources */,
+				94F6F6B5C7DA828D732B27C2 /* VintageConfiguration.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
