@@ -518,7 +518,7 @@ public struct VintageEffectConfiguration: Codable, Equatable, Sendable {
     public var isConfigured: Bool
     public var medium: VintagePlaybackMedium
     public var recordCondition: VintageRecordCondition
-    /// Overall vintage transformation intensity (0.0 = bypassed, 1.0 = full configured effect).
+    /// Overall vintage transformation intensity (0.0 = bypassed, 1.0 = original preset, 2.0 = exaggerated effect).
     public var intensity: Float
 
     // Stereo / Spatial
@@ -850,7 +850,7 @@ public struct VintageEffectConfiguration: Codable, Equatable, Sendable {
     // MARK: - Validation & Sanitization
 
     public mutating func sanitize() {
-        intensity = Self.clamp(intensity, 0.0, 1.0)
+        intensity = Self.clamp(intensity, 0.0, 2.0)
         stereoWidth = Self.clamp(stereoWidth, 0.0, 1.0)
         channelImbalanceDB = Self.clamp(channelImbalanceDB, -3.0, 3.0)
         highPassHz = Self.clamp(highPassHz, 20.0, 1500.0)
@@ -1051,7 +1051,7 @@ public extension VintageEffectConfiguration {
     /// Uses parameter interpolation so `effectiveIntensity == 0` yields flat unity response without comb filtering.
     func colorationFilterPlan(sampleRate: Float, effectiveIntensity: Float? = nil) -> VintageColorationFilterPlan {
         var plan = VintageColorationFilterPlan()
-        let intensityValue = min(max(effectiveIntensity ?? (isEnabled ? intensity : 0.0), 0.0), 1.0)
+        let intensityValue = min(max(effectiveIntensity ?? (isEnabled ? intensity : 0.0), 0.0), 2.0)
         guard isEnabled && intensityValue > 0.0005 else { return plan }
 
         let safeRate = max(8_000.0, sampleRate)
@@ -1060,7 +1060,9 @@ public extension VintageEffectConfiguration {
         // 1. Cascaded High-Pass Filter(s) interpolated logarithmically from sub-audible 5 Hz to target highPassHz.
         let minHP: Float = 5.0
         let targetHP = min(max(highPassHz, minHP), nyquistLimit * 0.8)
-        let activeHP = minHP * powf(targetHP / minHP, intensityValue)
+        // Above 100%, narrow the bandwidth gently while strengthening coloration.
+        let bandwidthIntensity = min(intensityValue, 1.0) + max(0.0, intensityValue - 1.0) * 0.25
+        let activeHP = min(minHP * powf(targetHP / minHP, bandwidthIntensity), nyquistLimit * 0.8)
         if activeHP > 6.0 {
             if highPassOrder >= 4 {
                 // 4th-order Butterworth Q pair (0.5412, 1.3066), slightly resonant at horn cutoff when horn is strong
@@ -1075,7 +1077,7 @@ public extension VintageEffectConfiguration {
         // 2. Cascaded Low-Pass Filter(s) interpolated logarithmically from near-Nyquist down to target lowPassHz.
         let maxLP = min(22_000.0, nyquistLimit)
         let targetLP = min(max(lowPassHz, activeHP + 250.0), maxLP)
-        let activeLP = maxLP * powf(targetLP / maxLP, intensityValue)
+        let activeLP = min(maxLP, max(activeHP + 250.0, maxLP * powf(targetLP / maxLP, bandwidthIntensity)))
         if activeLP < maxLP - 15.0 {
             if lowPassOrder >= 4 {
                 plan.append(VintageBiquadSpec(type: .lowPass, frequency: activeLP, q: 0.5412))

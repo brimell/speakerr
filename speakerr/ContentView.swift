@@ -1170,6 +1170,14 @@ struct ContentView: View {
                         }
                     }
 
+                    Section("Vintage") {
+                        ForEach(VintagePreset.allCases) { preset in
+                            Button(preset.rawValue) {
+                                eqModel.applyVintagePreset(preset)
+                            }
+                        }
+                    }
+
                     // Custom presets
                     if !presetManager.customPresets.isEmpty {
                         Section("Custom") {
@@ -1235,10 +1243,34 @@ struct ContentView: View {
                     .help("Delete this preset")
                 }
             }
+
+            if eqModel.vintageConfiguration.isConfigured {
+                HStack {
+                    Text("Preset intensity")
+                        .foregroundColor(.secondary)
+                    Text("0%")
+                        .font(.caption)
+                    Slider(value: Binding(
+                        get: { eqModel.vintageConfiguration.intensity },
+                        set: { eqModel.setVintageIntensity($0) }
+                    ), in: 0...2, step: 0.01)
+                    .accessibilityLabel("Vintage preset intensity")
+                    .accessibilityValue("\(Int((eqModel.vintageConfiguration.intensity * 100).rounded())) percent")
+                    .help("0%: original audio. 100%: original preset. 200%: exaggerated vintage character.")
+                    Text("200%")
+                        .font(.caption)
+                    Text("\(Int((eqModel.vintageConfiguration.intensity * 100).rounded()))%")
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                }
+            }
         }
     }
 
     private var currentPresetName: String {
+        if let preset = eqModel.selectedVintagePreset {
+            return preset.rawValue
+        }
         if let preset = eqModel.selectedBuiltInPreset {
             return preset.rawValue
         } else if let preset = eqModel.selectedCustomPreset {

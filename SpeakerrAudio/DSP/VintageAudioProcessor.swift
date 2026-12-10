@@ -1584,7 +1584,7 @@ public final class VintageAudioProcessor: @unchecked Sendable {
 
             smoothedEnableMix += enableSmoothAlpha * (targetEnable - smoothedEnableMix)
             smoothedIntensity += intensitySmoothAlpha * (targetIntensity - smoothedIntensity)
-            let effI = min(max(smoothedIntensity, 0.0), 1.0)
+            let effI = min(max(smoothedIntensity, 0.0), 2.0)
 
             // Update coloration & saturation tilt biquad coefficients on a sample-counted cadence
             // (independent of callback boundaries for exact callback-size invariance)
@@ -1615,7 +1615,7 @@ public final class VintageAudioProcessor: @unchecked Sendable {
             )
 
             // 2. Mid-Side Stereo Width & Channel Imbalance
-            let effStereoWidth = 1.0 + effI * (cfg.stereoWidth - 1.0)
+            let effStereoWidth = max(0.0, 1.0 + effI * (cfg.stereoWidth - 1.0))
             let mid = 0.5 * (dryL + dryR)
             let side = 0.5 * (dryL - dryR) * effStereoWidth
             let imbDB = cfg.channelImbalanceDB * effI
@@ -1707,7 +1707,7 @@ public final class VintageAudioProcessor: @unchecked Sendable {
                 right: sigR,
                 driveGain: driveLinear,
                 asymmetry: cfg.saturationAsymmetry * effI,
-                wetMix: cfg.saturationMix * effI,
+                wetMix: min(1.0, cfg.saturationMix * effI),
                 dcPole: dcBlockerPole
             )
 

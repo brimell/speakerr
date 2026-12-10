@@ -2,6 +2,31 @@ import XCTest
 @testable import SpeakerrAudio
 
 final class SpeakerrAudioTests: XCTestCase {
+    func testEveryVintagePresetSupportsExtendedIntensity() throws {
+        let input: [Float] = (0..<8192).map { 0.12 * sin(Float($0) * 0.13) }
+        for preset in VintagePreset.allCases {
+            var configuration = preset.configuration
+            configuration.intensity = 0
+            let bypass = VintageAudioProcessor(sampleRate: 48_000, initialConfiguration: configuration)
+                .processForTesting(left: input, right: input)
+            XCTAssertEqual(bypass.left, input, preset.rawValue)
+
+            configuration.intensity = 1
+            let normal = VintageAudioProcessor(sampleRate: 48_000, initialConfiguration: configuration)
+                .processForTesting(left: input, right: input)
+            configuration.intensity = 2
+            configuration.sanitize()
+            XCTAssertEqual(configuration.intensity, 2, preset.rawValue)
+            let restored = try JSONDecoder().decode(VintageEffectConfiguration.self,
+                from: JSONEncoder().encode(configuration))
+            XCTAssertEqual(restored.intensity, 2, preset.rawValue)
+            let exaggerated = VintageAudioProcessor(sampleRate: 48_000, initialConfiguration: restored)
+                .processForTesting(left: input, right: input)
+            XCTAssertTrue(exaggerated.left.allSatisfy { $0.isFinite }, preset.rawValue)
+            XCTAssertNotEqual(exaggerated.left, normal.left, preset.rawValue)
+        }
+    }
+
     func testErrorIncludesOperation() {
         let error = CoreAudioError("Test operation", status: -1)
         XCTAssertTrue(error.localizedDescription.contains("Test operation"))
