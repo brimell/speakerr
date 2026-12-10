@@ -1210,6 +1210,8 @@ struct ContentView: View {
                     .background(Color.gray.opacity(0.2))
                     .cornerRadius(6)
                 }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
                 .help("Select a preset EQ curve")
 
                 Button {
